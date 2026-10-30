@@ -99,7 +99,7 @@
     3. `pytest tests/integration/test_expenses_api.py tests/integration/test_cards_api.py`, `ruff check .` y `mypy app` pasan al 100%.
 
 - [x] **T11 — Validación E2E, Documentación y OpenAPI**
-  - **Evidencia:** suite completa `302 passed`; `ruff check .` y `mypy app` limpios; `openapi.json` regenerado con `/api/v1/refunds` y los campos extendidos del dashboard; `docs/constitution.md` documenta `Refund`, el motor de devoluciones y el contrato del dashboard; `MEMORY.md` registra la Spec 006 completada y la cota SQL de ≤ 6 consultas.
+  - **Evidencia:** suite completa `303 passed`; `ruff check .` y `mypy app` limpios; `openapi.json` regenerado con `/api/v1/refunds` y los campos extendidos del dashboard; `docs/constitution.md` documenta `Refund`, el motor de devoluciones y el contrato del dashboard; `MEMORY.md` registra la Spec 006 completada y la cota SQL de ≤ 6 consultas. Verificación independiente: RF-01 a RF-16 aprobados; un blocker detectado (PATCH de `card_id` entre monedas no re-normalizaba `amount`) fue corregido y cubierto por `test_patch_card_change_renormalizes_amount_to_new_quantum_rf03`.
   - **RF cubiertos:** `RF-01` a `RF-16`.
   - **Archivos:** suite completa (`tests/`), `docs/constitution.md`, `MEMORY.md`, `openapi.json`.
   - **Hecho cuando:**

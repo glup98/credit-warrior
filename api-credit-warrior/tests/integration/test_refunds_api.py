@@ -308,3 +308,29 @@ def test_clp_amount_is_normalized_in_response_rf01(client: TestClient) -> None:
 
     assert response.status_code == 201
     assert Decimal(response.json()["amount"]) == Decimal("1001")
+
+
+def test_patch_card_change_renormalizes_amount_to_new_quantum_rf03(
+    client: TestClient,
+) -> None:
+    usd_card = _seed_card(client, name="USD card", currency="USD")
+    clp_card = _seed_card(client, name="CLP card", currency="CLP")
+    refund = client.post(
+        "/api/v1/refunds",
+        json={
+            "card_id": str(usd_card["id"]),
+            "amount": "10.50",
+            "refund_date": "2026-10-22",
+            "destination": "CARD",
+        },
+    ).json()
+
+    patch_resp = client.patch(
+        f"/api/v1/refunds/{refund['id']}",
+        json={"card_id": str(clp_card["id"])},
+    )
+
+    assert patch_resp.status_code == 200
+    assert Decimal(patch_resp.json()["amount"]) % Decimal("1") == 0
+    stored = client.get(f"/api/v1/refunds/{refund['id']}").json()
+    assert Decimal(stored["amount"]) == Decimal("11")

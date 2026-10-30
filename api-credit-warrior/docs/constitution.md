@@ -393,8 +393,8 @@ Las devoluciones se calculan en el motor puro y se integran al dashboard sin per
    - `CARD` sin vínculo: se reparte el monto aplicado proporcionalmente al `amount_due` bruto del período (`allocate_proportional_amount`), ordenado por UUID, con residuo en el último.
    - `EXTERNAL` sin vínculo: no se reparte; queda como saldo no aplicado.
 6. **Métricas del dashboard:**
-   - `total_due = purchases_total + maintenance_fee - card_refunds_applied` (deuda de tarjeta).
-   - `out_of_pocket = total_due - external_refunds_applied` (desembolso real).
+   - `total_due = purchases_total + maintenance_fee + card_refunds_applied` (deuda de tarjeta; el campo es negativo).
+   - `out_of_pocket = total_due + external_refunds_applied` (desembolso real; el campo es negativo).
    - `card_refunds_generated`, `card_refunds_applied`, `external_refunds_applied` y los shares por persona se exponen negativos; `credit_balance_carried` y `unapplied_refund_balance` son magnitudes positivas.
    - La mantención se calcula sobre `purchases_total` bruto y no se altera por devoluciones.
 

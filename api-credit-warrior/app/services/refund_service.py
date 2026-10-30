@@ -90,7 +90,7 @@ class RefundService:
         )
 
         update_payload = payload
-        if "amount" in provided:
+        if "amount" in provided or "card_id" in provided:
             update_payload = payload.model_copy(update={"amount": normalized_amount})
         return self.refund_repo.update(refund, update_payload)
 
