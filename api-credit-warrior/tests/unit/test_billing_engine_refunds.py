@@ -5,11 +5,13 @@ from decimal import Decimal
 from app.models.base import CurrencyEnum
 from app.services.billing_engine import (
     CreditLotInput,
+    ExternalRefundInput,
     InstallmentRef,
     YearMonth,
     allocate_proportional_amount,
     apply_card_credits,
     compute_external_refund_coverage,
+    compute_external_refund_coverages,
     resolve_card_credit_payment_period,
 )
 
@@ -481,3 +483,124 @@ class TestAllocateProportionalAmount:
         )
 
         assert sum((share.amount for share in shares), Decimal("0")) == Decimal("1000")
+
+
+class TestComputeExternalRefundCoverages:
+    def test_single_refund_matches_single_refund_coverage(self) -> None:
+        installments = [
+            _installment("2026-11", "13334", date(2026, 11, 10)),
+            _installment("2026-12", "13333", date(2026, 12, 10)),
+            _installment("2027-01", "13333", date(2027, 1, 10)),
+        ]
+
+        results = compute_external_refund_coverages(
+            refunds=[
+                ExternalRefundInput(
+                    refund_id=A,
+                    amount=Decimal("10000"),
+                    refund_date=date(2026, 11, 5),
+                )
+            ],
+            installments=installments,
+            currency=CurrencyEnum.CLP,
+        )
+
+        assert results[A].coverage == [results[A].coverage[0]]
+        assert results[A].coverage[0].period == _ym("2026-11")
+        assert results[A].coverage[0].amount == Decimal("10000")
+        assert results[A].remaining == Decimal("0")
+
+    def test_multiple_refunds_consume_remaining_installments_sequentially(self) -> None:
+        installments = [
+            _installment("2026-11", "13334", date(2026, 11, 10)),
+            _installment("2026-12", "13333", date(2026, 12, 10)),
+            _installment("2027-01", "13333", date(2027, 1, 10)),
+        ]
+
+        results = compute_external_refund_coverages(
+            refunds=[
+                ExternalRefundInput(
+                    refund_id=B,
+                    amount=Decimal("5000"),
+                    refund_date=date(2026, 11, 2),
+                ),
+                ExternalRefundInput(
+                    refund_id=A,
+                    amount=Decimal("10000"),
+                    refund_date=date(2026, 11, 1),
+                ),
+            ],
+            installments=installments,
+            currency=CurrencyEnum.CLP,
+        )
+
+        assert [(c.period, c.amount) for c in results[A].coverage] == [
+            (_ym("2026-11"), Decimal("10000"))
+        ]
+        assert [(c.period, c.amount) for c in results[B].coverage] == [
+            (_ym("2026-11"), Decimal("3334")),
+            (_ym("2026-12"), Decimal("1666")),
+        ]
+        assert results[B].remaining == Decimal("0")
+
+    def test_refund_after_all_installments_remains_unapplied(self) -> None:
+        installments = [
+            _installment("2026-11", "1000", date(2026, 11, 10)),
+        ]
+
+        results = compute_external_refund_coverages(
+            refunds=[
+                ExternalRefundInput(
+                    refund_id=A,
+                    amount=Decimal("500"),
+                    refund_date=date(2026, 12, 1),
+                )
+            ],
+            installments=installments,
+            currency=CurrencyEnum.CLP,
+        )
+
+        assert results[A].coverage == []
+        assert results[A].remaining == Decimal("500")
+
+    def test_empty_refund_list_returns_empty_mapping(self) -> None:
+        assert (
+            compute_external_refund_coverages(
+                refunds=[],
+                installments=[_installment("2026-11", "1000", date(2026, 11, 10))],
+                currency=CurrencyEnum.CLP,
+            )
+            == {}
+        )
+
+    def test_each_refund_preserves_sum_invariant(self) -> None:
+        installments = [
+            _installment("2026-11", "13334", date(2026, 11, 10)),
+            _installment("2026-12", "13333", date(2026, 12, 10)),
+        ]
+        refunds = [
+            ExternalRefundInput(
+                refund_id=A,
+                amount=Decimal("20000"),
+                refund_date=date(2026, 11, 1),
+            ),
+            ExternalRefundInput(
+                refund_id=B,
+                amount=Decimal("10000"),
+                refund_date=date(2026, 11, 2),
+            ),
+        ]
+
+        results = compute_external_refund_coverages(
+            refunds=refunds,
+            installments=installments,
+            currency=CurrencyEnum.CLP,
+        )
+
+        for refund in refunds:
+            result = results[refund.refund_id]
+            assert (
+                sum((item.amount for item in result.coverage), Decimal("0"))
+                + result.remaining
+                == refund.amount
+            )

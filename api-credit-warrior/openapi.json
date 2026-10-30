@@ -2532,14 +2532,28 @@
           },
           "installment_amount": {
             "type": "string",
-            "title": "Installment Amount"
+            "title": "Installment Amount",
+            "description": "Gross installment amount charged by the card."
+          },
+          "external_refund_applied": {
+            "type": "string",
+            "title": "External Refund Applied",
+            "description": "Negative or zero. EXTERNAL refund coverage applied to this installment. CARD credits are card-level and are not attributed to purchase installments.",
+            "default": "0"
+          },
+          "net_amount": {
+            "type": "string",
+            "title": "Net Amount",
+            "description": "Installment cash after external coverage: installment_amount + external_refund_applied.",
+            "default": "0"
           },
           "person_shares": {
             "items": {
               "$ref": "#/components/schemas/PersonShareScheduleItem"
             },
             "type": "array",
-            "title": "Person Shares"
+            "title": "Person Shares",
+            "description": "Gross person shares; refunds are not applied here."
           }
         },
         "type": "object",

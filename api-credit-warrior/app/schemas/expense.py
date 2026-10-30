@@ -121,8 +121,26 @@ class InstallmentScheduleItem(BaseModel):
     payment_period: str
     closing_date: date
     due_date: date
-    installment_amount: Decimal
-    person_shares: list[PersonShareScheduleItem]
+    installment_amount: Decimal = Field(
+        description="Gross installment amount charged by the card."
+    )
+    external_refund_applied: Decimal = Field(
+        default=Decimal("0"),
+        description=(
+            "Negative or zero. EXTERNAL refund coverage applied to this installment. "
+            "CARD credits are card-level and are not attributed to purchase installments."
+        ),
+    )
+    net_amount: Decimal = Field(
+        default=Decimal("0"),
+        description=(
+            "Installment cash after external coverage: "
+            "installment_amount + external_refund_applied."
+        ),
+    )
+    person_shares: list[PersonShareScheduleItem] = Field(
+        description="Gross person shares; refunds are not applied here."
+    )
 
 
 class ExpenseScheduleResponse(BaseModel):

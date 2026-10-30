@@ -196,3 +196,91 @@ def test_expense_with_refunds_cannot_be_shrunk_or_deleted_rf15(client: TestClien
     assert client.get(f"/api/v1/expenses/{expense_id}").status_code == 200
     refunds = client.get(f"/api/v1/refunds?expense_id={expense_id}").json()
     assert len(refunds) == 1
+
+
+def test_expense_schedule_exposes_external_refund_coverage_rf11(client: TestClient) -> None:
+    card_id, p1_id, _ = _seed_card_and_persons(client)
+    expense = client.post(
+        "/api/v1/expenses",
+        json={
+            "card_id": card_id,
+            "description": "Compra con devolución externa",
+            "total_amount": "40000",
+            "purchase_date": "2026-10-20",
+            "installments_count": 3,
+            "splits": [{"person_id": p1_id, "split_type": "EQUAL"}],
+        },
+    ).json()
+    refund_resp = client.post(
+        "/api/v1/refunds",
+        json={
+            "card_id": card_id,
+            "expense_id": expense["id"],
+            "amount": "10000",
+            "refund_date": "2026-11-05",
+            "destination": "EXTERNAL",
+        },
+    )
+    assert refund_resp.status_code == 201
+
+    schedule = client.get(f"/api/v1/expenses/{expense['id']}/schedule").json()["schedule"]
+
+    assert Decimal(schedule[0]["installment_amount"]) == Decimal("13334")
+    assert Decimal(schedule[0]["external_refund_applied"]) == Decimal("-10000")
+    assert Decimal(schedule[0]["net_amount"]) == Decimal("3334")
+    assert Decimal(schedule[1]["external_refund_applied"]) == Decimal("0")
+    assert Decimal(schedule[1]["net_amount"]) == Decimal("13333")
+    assert Decimal(schedule[0]["person_shares"][0]["amount"]) == Decimal("13334")
+
+
+def test_expense_schedule_keeps_gross_values_without_refunds_rf14(client: TestClient) -> None:
+    card_id, p1_id, _ = _seed_card_and_persons(client)
+    expense = client.post(
+        "/api/v1/expenses",
+        json={
+            "card_id": card_id,
+            "description": "Compra sin devoluciones",
+            "total_amount": "40000",
+            "purchase_date": "2026-10-20",
+            "installments_count": 3,
+            "splits": [{"person_id": p1_id, "split_type": "EQUAL"}],
+        },
+    ).json()
+
+    schedule = client.get(f"/api/v1/expenses/{expense['id']}/schedule").json()["schedule"]
+
+    for item in schedule:
+        assert Decimal(item["external_refund_applied"]) == Decimal("0")
+        assert Decimal(item["net_amount"]) == Decimal(item["installment_amount"])
+
+
+def test_expense_schedule_does_not_apply_card_credits_rf11(client: TestClient) -> None:
+    card_id, p1_id, _ = _seed_card_and_persons(client)
+    expense = client.post(
+        "/api/v1/expenses",
+        json={
+            "card_id": card_id,
+            "description": "Compra con nota de crédito",
+            "total_amount": "40000",
+            "purchase_date": "2026-10-20",
+            "installments_count": 3,
+            "splits": [{"person_id": p1_id, "split_type": "EQUAL"}],
+        },
+    ).json()
+    refund_resp = client.post(
+        "/api/v1/refunds",
+        json={
+            "card_id": card_id,
+            "expense_id": expense["id"],
+            "amount": "10000",
+            "refund_date": "2026-10-21",
+            "destination": "CARD",
+        },
+    )
+    assert refund_resp.status_code == 201
+
+    schedule = client.get(f"/api/v1/expenses/{expense['id']}/schedule").json()["schedule"]
+
+    for item in schedule:
+        assert Decimal(item["external_refund_applied"]) == Decimal("0")
+        assert Decimal(item["net_amount"]) == Decimal(item["installment_amount"])

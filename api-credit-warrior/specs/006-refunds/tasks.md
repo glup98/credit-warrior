@@ -109,3 +109,12 @@
     4. `python scripts/dump_openapi.py` actualiza `openapi.json` con `/api/v1/refunds` y los campos nuevos del dashboard.
     5. `docs/constitution.md` documenta la entidad `Refund`, el motor de devoluciones y el contrato extendido del dashboard.
     6. `MEMORY.md` registra la Spec 006 como completada, sus decisiones clave y la cota SQL actualizada a ≤ 6.
+
+- [x] **T12 — Cobertura de Devoluciones en el Cronograma de Compra (adenda frontend)**
+  - **RF cubiertos:** `RF-11` (punto 6), `RF-14`.
+  - **Archivos:** `app/services/billing_engine.py`, `app/services/expense_service.py`, `app/schemas/expense.py`, `app/services/dashboard_service.py`, `tests/unit/test_billing_engine_refunds.py`, `tests/integration/test_expenses_api.py`, `docs/resume-api.md`, `openapi.json`.
+  - **Hecho cuando:**
+    1. `InstallmentScheduleItem` incluye `external_refund_applied` y `net_amount` con default `0`.
+    2. `build_schedule` reutiliza `compute_external_refund_coverages` (misma lógica secuencial que el dashboard) y solo considera devoluciones `EXTERNAL`.
+    3. `pytest`, `ruff check .` y `mypy app` pasan.
+  - **Evidencia:** 5 tests unitarios nuevos del motor y 3 tests de integración del cronograma; suite completa `311 passed`; campos verificados en OpenAPI.

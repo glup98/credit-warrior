@@ -27,13 +27,14 @@ from app.services.billing_engine import (
     CardCreditPeriodResult,
     CreditLotInput,
     ExternalRefundCoverageResult,
+    ExternalRefundInput,
     InstallmentRef,
     SplitSpec,
     YearMonth,
     allocate_proportional_amount,
     apply_card_credits,
     compute_default_next_period,
-    compute_external_refund_coverage,
+    compute_external_refund_coverages,
     compute_installment_amount,
     compute_person_shares,
     currency_quantum,
@@ -322,33 +323,19 @@ class DashboardService:
                 continue
             card = cards_by_id[linked_expense.card_id]
             installments = self._expense_installments(linked_expense)
-            remaining_by_period = {
-                installment.period: installment.amount for installment in installments
-            }
-            due_date_by_period = {
-                installment.period: installment.due_date for installment in installments
-            }
-            for refund in sorted(
-                expense_refunds,
-                key=lambda item: (item.refund_date, str(item.id)),
-            ):
-                current_installments = [
-                    InstallmentRef(
-                        period=installment.period,
-                        amount=remaining_by_period[installment.period],
-                        due_date=due_date_by_period[installment.period],
+            coverage_results = compute_external_refund_coverages(
+                refunds=[
+                    ExternalRefundInput(
+                        refund_id=refund.id,
+                        amount=refund.amount,
+                        refund_date=refund.refund_date,
                     )
-                    for installment in installments
-                ]
-                result = compute_external_refund_coverage(
-                    refund_amount=refund.amount,
-                    refund_date=refund.refund_date,
-                    installments=current_installments,
-                    currency=card.currency,
-                )
-                for coverage in result.coverage:
-                    remaining_by_period[coverage.period] -= coverage.amount
-                external_results_by_refund[refund.id] = result
+                    for refund in expense_refunds
+                ],
+                installments=installments,
+                currency=card.currency,
+            )
+            external_results_by_refund.update(coverage_results)
 
         return _DashboardContext(
             expenses=expenses,

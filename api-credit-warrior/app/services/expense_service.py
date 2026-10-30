@@ -1,11 +1,14 @@
 import uuid
+from collections import defaultdict
 from datetime import date
+from decimal import Decimal
 
 from fastapi import status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, DomainError, EntityNotFoundError
+from app.models.base import RefundDestinationEnum
 from app.models.expense import Expense
 from app.repositories.card_repo import CardRepository
 from app.repositories.expense_repo import ExpenseRepository
@@ -19,8 +22,11 @@ from app.schemas.expense import (
     PersonShareScheduleItem,
 )
 from app.services.billing_engine import (
+    ExternalRefundInput,
+    InstallmentRef,
     SplitSpec,
     YearMonth,
+    compute_external_refund_coverages,
     compute_installment_amount,
     compute_person_shares,
     effective_day_of_month,
@@ -135,28 +141,61 @@ class ExpenseService:
             for s in expense.splits
         ]
 
-        schedule_items: list[InstallmentScheduleItem] = []
+        installments: list[InstallmentRef] = []
         for k in range(1, expense.installments_count + 1):
             payment_ym = first_payment.add_months(k - 1)
-            statement_ym = payment_to_statement_period(payment_ym, card.closing_day, card.due_day)
+            installments.append(
+                InstallmentRef(
+                    period=payment_ym,
+                    amount=compute_installment_amount(
+                        total_amount=expense.total_amount,
+                        installments_count=expense.installments_count,
+                        installment_number=k,
+                        currency=card.currency,
+                    ),
+                    due_date=effective_day_of_month(
+                        payment_ym.year,
+                        payment_ym.month,
+                        card.due_day,
+                    ),
+                )
+            )
 
+        external_refunds = self.refund_repo.list_refunds(
+            expense_id=expense.id,
+            destination=RefundDestinationEnum.EXTERNAL,
+        )
+        coverage_by_period: dict[YearMonth, Decimal] = defaultdict(lambda: Decimal("0"))
+        if external_refunds:
+            coverage_results = compute_external_refund_coverages(
+                refunds=[
+                    ExternalRefundInput(
+                        refund_id=refund.id,
+                        amount=refund.amount,
+                        refund_date=refund.refund_date,
+                    )
+                    for refund in external_refunds
+                ],
+                installments=installments,
+                currency=card.currency,
+            )
+            for result in coverage_results.values():
+                for coverage in result.coverage:
+                    coverage_by_period[coverage.period] += coverage.amount
+
+        schedule_items: list[InstallmentScheduleItem] = []
+        for k, installment in enumerate(installments, start=1):
+            payment_ym = installment.period
+            statement_ym = payment_to_statement_period(
+                payment_ym, card.closing_day, card.due_day
+            )
             closing_date = effective_day_of_month(
                 statement_ym.year,
                 statement_ym.month,
                 card.closing_day,
             )
-            due_date = effective_day_of_month(
-                payment_ym.year,
-                payment_ym.month,
-                card.due_day,
-            )
-
-            inst_amount = compute_installment_amount(
-                total_amount=expense.total_amount,
-                installments_count=expense.installments_count,
-                installment_number=k,
-                currency=card.currency,
-            )
+            inst_amount = installment.amount
+            external_applied = coverage_by_period.get(payment_ym, Decimal("0"))
             shares = compute_person_shares(
                 installment_amount=inst_amount,
                 total_amount=expense.total_amount,
@@ -172,8 +211,10 @@ class ExpenseService:
                     statement_period=str(statement_ym),
                     payment_period=str(payment_ym),
                     closing_date=closing_date,
-                    due_date=due_date,
+                    due_date=installment.due_date,
                     installment_amount=inst_amount,
+                    external_refund_applied=-external_applied,
+                    net_amount=inst_amount - external_applied,
                     person_shares=[
                         PersonShareScheduleItem(
                             person_id=sh.person_id,

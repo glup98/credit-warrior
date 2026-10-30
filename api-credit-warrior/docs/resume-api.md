@@ -153,7 +153,7 @@ Todos los campos son opcionales (`name`, `last_four_digits`, `currency`, `closin
 | `GET` | `/api/v1/expenses/{expense_id}` | — | `200 OK` (`ExpenseRead`) / `404` | Detalle de la compra maestra y sus splits. |
 | `PUT` | `/api/v1/expenses/{expense_id}` | — | `200 OK` (`ExpenseRead`) / `404` / `422` | Actualiza la compra y reemplaza atómicamente sus splits. Devuelve `422` si el nuevo `total_amount` es menor que lo ya devuelto. |
 | `DELETE` | `/api/v1/expenses/{expense_id}` | — | `204 No Content` / `404` / `409` | Elimina la compra y sus splits en cascada. Devuelve `409` si tiene devoluciones asociadas. |
-| `GET` | `/api/v1/expenses/{expense_id}/schedule` | — | `200 OK` (`ExpenseScheduleResponse`) / `404` | **Tabla de Amortización:** Cronograma mes a mes de las $N$ cuotas con montos por persona. |
+| `GET` | `/api/v1/expenses/{expense_id}/schedule` | — | `200 OK` (`ExpenseScheduleResponse`) / `404` | **Tabla de Amortización:** Cronograma mes a mes de las $N$ cuotas con montos por persona y cobertura de devoluciones `EXTERNAL` por cuota. |
 
 #### Reglas de splits al crear/editar (`ExpenseCreate` / `ExpenseUpdate`):
 Todos los splits de una compra deben usar el mismo `split_type`:
@@ -177,6 +177,58 @@ Todos los splits de una compra deben usar el mismo `split_type`:
   ]
 }
 ```
+
+#### Response `GET /api/v1/expenses/{expense_id}/schedule` (`ExpenseScheduleResponse`):
+```json
+{
+  "expense_id": "9a8b7c6d-1234-5678-9abc-def012345678",
+  "description": "Refrigerador",
+  "card_id": "8f14e45f-ceea-467a-9a18-4b78c2d81e11",
+  "card_name": "Visa Santander",
+  "currency": "CLP",
+  "total_amount": "40000",
+  "installments_count": 3,
+  "schedule": [
+    {
+      "installment_number": 1,
+      "installments_count": 3,
+      "installment_label": "1/3",
+      "statement_period": "2026-10",
+      "payment_period": "2026-11",
+      "closing_date": "2026-10-25",
+      "due_date": "2026-11-10",
+      "installment_amount": "13334",
+      "external_refund_applied": "-10000",
+      "net_amount": "3334",
+      "person_shares": [
+        { "person_id": "11111111-2222-3333-4444-555555555551", "person_name": "Anyi", "amount": "13334" }
+      ]
+    },
+    {
+      "installment_number": 2,
+      "installments_count": 3,
+      "installment_label": "2/3",
+      "statement_period": "2026-11",
+      "payment_period": "2026-12",
+      "closing_date": "2026-11-25",
+      "due_date": "2026-12-10",
+      "installment_amount": "13333",
+      "external_refund_applied": "0",
+      "net_amount": "13333",
+      "person_shares": [
+        { "person_id": "11111111-2222-3333-4444-555555555551", "person_name": "Anyi", "amount": "13333" }
+      ]
+    }
+  ]
+}
+```
+
+Reglas del cronograma con devoluciones:
+- `installment_amount` y `person_shares` son **brutos**; no se les resta la devolución.
+- `external_refund_applied` es la cobertura `EXTERNAL` de esa cuota (negativa o `0`). Considera **todas** las devoluciones `EXTERNAL` vinculadas a la compra, consumiendo secuencialmente las cuotas restantes.
+- `net_amount = installment_amount + external_refund_applied`: es lo que realmente sale de caja para esa cuota.
+- Las devoluciones `CARD` **no** se atribuyen a cuotas de una compra (son crédito a nivel tarjeta); para verlas usar `by_card.card_refunds_*` y `refund_items` del dashboard.
+- Sin devoluciones, `external_refund_applied` llega en `"0"` y `net_amount == installment_amount`.
 
 ---
 
@@ -486,7 +538,7 @@ La proyección (`periods[]`) mantiene la misma estructura y arrastra:
 
 1. **Tipos:** generar los tipos desde `openapi.json` o copiar los esquemas `RefundCreate`, `RefundUpdate`, `RefundResponse`, `RefundItem`, `CardMonthlySummary`, `CardPersonBreakdown`, `PersonMonthlySummary`, `ActiveInstallmentItem` y `DashboardSummaryResponse`.
 2. **Montos:** parsear strings a decimal (o a enteros en la unidad mínima). Prohibido `parseFloat` para sumas o comparaciones financieras.
-3. **Signos:** no invertir `RefundResponse.amount`; sí renderizar negativos los campos de dashboard que ya vienen negativos. No volver a restar devoluciones de `amount_due` (usar `net_card_due`).
+3. **Signos:** no invertir `RefundResponse.amount`; sí renderizar negativos los campos de dashboard que ya vienen negativos. No volver a restar devoluciones de `amount_due` (usar `net_card_due`) ni de `installment_amount` en el cronograma (usar `net_amount`).
 4. **Dos KPIs:** `total_due` (deuda de tarjeta) y `out_of_pocket` (caja real) no son intercambiables.
 5. **Formulario de devolución:** tarjeta obligatoria, compra opcional, monto > 0 con máximo 2 decimales, fecha >= fecha de compra cuando hay vínculo, destino obligatorio, notas <= 2000.
 6. **Errores:** `404` = recurso inexistente; `422` = regla de negocio o payload inválido (mapear `detail` si es arreglo); `409` = no se puede borrar compra/tarjeta con devoluciones.

@@ -204,7 +204,14 @@ En compras con tarjeta de crédito es frecuente que un producto no llegue, se de
        - `installment_amount` DEBE permanecer bruto.
        - DEBE incluir `external_refund_applied` (negativo) y `net_amount = installment_amount + external_refund_applied`.
        - `person_shares` DEBE permanecer bruto; el neto por persona se expone en `by_person`.
+    6. En `InstallmentScheduleItem` (`GET /api/v1/expenses/{expense_id}/schedule`):
+       - `installment_amount` DEBE permanecer bruto.
+       - DEBE incluir `external_refund_applied` (negativo) y `net_amount = installment_amount + external_refund_applied`, considerando todas las devoluciones `EXTERNAL` vinculadas a la compra y consumiendo secuencialmente las cuotas restantes.
+       - `person_shares` DEBE permanecer bruto.
+       - Los créditos `CARD` son de nivel tarjeta y NO se atribuyen a las cuotas de una compra.
   - Los campos nuevos DEBEN tener valores por defecto (`0` o lista vacía) para preservar la compatibilidad del contrato.
+
+  > **Adenda 2026-10-30:** `InstallmentScheduleItem` incorpora cobertura externa tras feedback de integración del frontend. El cronograma de una compra debe poder mostrar qué cuota cubrió una devolución `EXTERNAL`, no solo el listado de devoluciones de la compra.
 
 - **RF-12 (Proyección Multi-Mes `GET /api/v1/dashboard/projection` — Event-Driven / Ubiquitous):**
   - CUANDO un cliente consulta la proyección multi-mes, el sistema DEBE iterar los períodos en orden cronológico y arrastrar entre ellos:
@@ -312,6 +319,13 @@ En compras con tarjeta de crédito es frecuente que un producto no llegue, se de
 
 20. **Persona con neto negativo por devolución vinculada:**
     - Devolución `CARD` de una compra 100% de Anyi, aplicada en un período donde Anyi no tiene cuotas brutas y Augusto sí. Anyi aparece con `net_card_due` negativo (crédito a favor) y Augusto con su deuda bruta; la suma cuadra con el total de la tarjeta.
+
+---
+
+## 4.1 Adenda de Integración Frontend
+
+- El cronograma de compra (`GET /api/v1/expenses/{expense_id}/schedule`) expone `external_refund_applied` y `net_amount` por cuota, con la misma semántica que `ActiveInstallmentItem`.
+- Los campos tienen default `0` para compatibilidad con clientes existentes; cuando no hay devoluciones `EXTERNAL`, `net_amount == installment_amount`.
 
 ---
 
