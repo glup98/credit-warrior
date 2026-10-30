@@ -43,5 +43,5 @@ class CardService:
         except IntegrityError as exc:
             self.db.rollback()
             raise ConflictError(
-                "Cannot delete card because it has associated expenses."
+                "Cannot delete card because it has associated expenses or refunds."
             ) from exc

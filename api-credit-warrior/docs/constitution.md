@@ -41,7 +41,9 @@
 erDiagram
     CARD ||--o{ EXPENSE : "financia"
     CARD ||--o{ CARD_MONTHLY_FEE : "registra mantención"
-    EXPENSE ||--|{ EXPENSE_SPLIT : "se divide en"
+    CARD ||--o{ REFUND : "recibe devolución"
+    EXPENSE ||--o{ EXPENSE_SPLIT : "se divide en"
+    EXPENSE ||--o{ REFUND : "origina (opcional)"
     PERSON ||--o{ EXPENSE_SPLIT : "asume"
 
     CARD {
@@ -97,6 +99,18 @@ erDiagram
         numeric(14_2) fixed_amount "Monto fijo total asignado (nullable)"
         timestamptz created_at
     }
+
+    REFUND {
+        uuid id PK
+        uuid card_id FK
+        uuid expense_id FK "Opcional"
+        numeric(14_2) amount "Siempre > 0 (quantum de la moneda)"
+        date refund_date "Fecha del reembolso"
+        varchar(8) destination "CARD | EXTERNAL"
+        text notes "Notas opcionales"
+        timestamptz created_at
+        timestamptz updated_at
+    }
 ```
 
 ### 3.2 Especificación Detallada de Tablas y Modelos
@@ -109,6 +123,8 @@ Para garantizar latencias sub-milisegundo y optimizar los caminos de acceso crí
 4. `ix_expense_splits_person_id_expense_id`: `expense_splits (person_id, expense_id)` — Filtrado de particiones y deudas por persona.
 5. `ix_cards_is_active_name`: `cards (is_active, name)` — Listado de tarjetas activas ordenadas por nombre.
 6. `ix_persons_is_active_name`: `persons (is_active, name)` — Listado de personas activas ordenadas por nombre.
+7. `ix_refunds_card_id_refund_date`: `refunds (card_id, refund_date)` — Devoluciones por tarjeta y ventana temporal.
+8. `ix_refunds_expense_id_refund_date`: `refunds (expense_id, refund_date)` — Devoluciones vinculadas a una compra específica.
 
 #### A. `cards` (Entidad `Card`)
 Representa una tarjeta de crédito y sus reglas de ciclo de facturación.
@@ -160,6 +176,18 @@ Almacena cobros de mantención mensuales específicos por período que sobrescri
 - `fee` (`NUMERIC(14, 2)`, `NOT NULL`, `CHECK (fee >= 0)`): Monto de mantención para dicho período.
 - `created_at` / `updated_at` (`TIMESTAMPTZ`, `NOT NULL`).
 - **Constraint Único Compuesto:** `UniqueConstraint('card_id', 'period', name='uq_card_monthly_fees_card_period')`.
+
+#### F. `refunds` (Entidad `Refund` - Devolución de Compra)
+Registra un reembolso total o parcial asociado a una tarjeta y, opcionalmente, a la compra que lo originó.
+- `id` (`UUID`, PK, default `uuid4`).
+- `card_id` (`UUID`, `ForeignKey('cards.id', ondelete='RESTRICT')`, `NOT NULL`): Tarjeta que recibe o financia la devolución.
+- `expense_id` (`UUID`, `ForeignKey('expenses.id', ondelete='RESTRICT')`, `NULLABLE`): Compra original. Si es `NULL`, la devolución es de nivel tarjeta.
+- `amount` (`NUMERIC(14, 2)`, `NOT NULL`, `CHECK (amount > 0)`): Monto **siempre positivo**, normalizado al quantum de la moneda de la tarjeta (`CLP -> 1`, `USD -> 0.01`, `ROUND_HALF_UP`). El signo negativo es solo presentación en DTOs.
+- `refund_date` (`DATE`, `NOT NULL`): Fecha en que ocurre el reembolso. Debe ser mayor o igual a `expense.purchase_date` cuando hay vínculo.
+- `destination` (`Enum('CARD', 'EXTERNAL')`, `NOT NULL`): `CARD` = nota de crédito/saldo a favor; `EXTERNAL` = dinero devuelto fuera de la tarjeta.
+- `notes` (`TEXT`, `NULLABLE`, máximo 2000 caracteres a nivel de DTO).
+- `created_at` / `updated_at` (`TIMESTAMPTZ`, `NOT NULL`).
+- **Regla de integridad:** La suma de devoluciones de una compra no puede exceder `expense.total_amount`. Las FK `RESTRICT` impiden borrar tarjetas o compras con devoluciones (se traduce a HTTP `409`). Desactivar la tarjeta (`is_active = false`) sigue permitido.
 
 ### 3.3 Referencia de Implementación en SQLAlchemy 2.0
 
@@ -347,6 +375,31 @@ Cada tarjeta de crédito puede incurrir en costos de mantención o administraci�
 
 ---
 
+### 4.5 Algoritmo de Devoluciones (Refunds)
+
+Las devoluciones se calculan en el motor puro y se integran al dashboard sin persistir saldos.
+
+1. **Normalización:** `Refund.amount` se cuantiza al quantum de la moneda de la tarjeta con `ROUND_HALF_UP` antes de persistir. La suma de devoluciones de una compra no puede exceder su `total_amount`.
+2. **Período efectivo `CARD` (`resolve_card_credit_payment_period`):** Se reutilizan `compute_first_statement_period` y `statement_to_payment_period` sobre `refund_date`. El crédito no puede aplicarse a períodos anteriores a su período efectivo.
+3. **Waterfall `CARD` (`apply_card_credits`):** Los créditos se modelan como lotes FIFO ordenados por `(período efectivo, refund_date, refund_id)`. Para cada período:
+   - `available = credit_balance_opening + credit_refunds_generated`
+   - `applied = min(available, gross_due)`
+   - `gross_due = purchases_total + maintenance_fee` (ambos brutos)
+   - `credit_balance_carried = available - applied`
+   - Invariantes: `opening + generated == applied + carried`, `applied <= gross_due`, `carried >= 0`.
+4. **Cobertura `EXTERNAL` (`compute_external_refund_coverage`):** Cubre las cuotas de la compra vinculada en orden cronológico, desde la primera con `due_date >= refund_date`. No cubre mantención ni otras compras. Varias devoluciones `EXTERNAL` de la misma compra consumen secuencialmente las cuotas restantes (orden `(refund_date, id)`) para evitar doble cobertura. Invariante: `sum(coverage) + remaining == refund.amount`.
+5. **Reparto por persona:**
+   - Devolución vinculada: se reutiliza `compute_person_shares` con los splits de la compra y el monto aplicado/cubierto.
+   - `CARD` sin vínculo: se reparte el monto aplicado proporcionalmente al `amount_due` bruto del período (`allocate_proportional_amount`), ordenado por UUID, con residuo en el último.
+   - `EXTERNAL` sin vínculo: no se reparte; queda como saldo no aplicado.
+6. **Métricas del dashboard:**
+   - `total_due = purchases_total + maintenance_fee - card_refunds_applied` (deuda de tarjeta).
+   - `out_of_pocket = total_due - external_refunds_applied` (desembolso real).
+   - `card_refunds_generated`, `card_refunds_applied`, `external_refunds_applied` y los shares por persona se exponen negativos; `credit_balance_carried` y `unapplied_refund_balance` son magnitudes positivas.
+   - La mantención se calcula sobre `purchases_total` bruto y no se altera por devoluciones.
+
+---
+
 ## 5. API Endpoints
 
 Todos los endpoints siguen convenciones RESTful bajo el prefijo `/api/v1` y devuelven respuestas JSON estructuradas.
@@ -407,11 +460,22 @@ Todos los endpoints siguen convenciones RESTful bajo el prefijo `/api/v1` y devu
 }
 ```
 
-### 5.5 Dashboard y Proyecciones Financieras (`Dashboard`)
+### 5.5 Devoluciones (`Refunds`)
 | Método | Endpoint | Descripción |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/dashboard/summary` | **Resumen de Pago Mensual:** Recibe `?period=YYYY-MM` (si se omite, calcula automáticamente el **próximo mes calendario**). Devuelve totales por moneda, por tarjeta (con `purchases_total`, `maintenance_fee`, `total_due`), por persona (con `purchases_amount`, `fee_share`, `amount_due`) y la lista de cuotas activas de compras de ese mes. |
-| `GET` | `/api/v1/dashboard/projection` | **Proyección Multi-Mes:** Recibe `?start_period=YYYY-MM&months=6`. Proyecta la evolución del pago mensual durante los próximos $M$ meses agrupado por tarjeta y por persona, extinguiendo la mantención a `$0` al terminar las cuotas. |
+| `GET` | `/api/v1/refunds` | Lista devoluciones ordenadas por `refund_date DESC, created_at DESC`. Filtros opcionales `card_id`, `expense_id`, `destination`, `date_from`, `date_to`. |
+| `POST` | `/api/v1/refunds` | Crea una devolución con `card_id`, `expense_id` opcional, `amount > 0`, `refund_date`, `destination` (`CARD` o `EXTERNAL`) y `notes` opcional. Responde `201`. |
+| `GET` | `/api/v1/refunds/{refund_id}` | Obtiene una devolución. `404` si no existe. |
+| `PATCH` | `/api/v1/refunds/{refund_id}` | Actualiza al menos un campo y revalida todas las reglas de dominio. `404`/`422`. |
+| `DELETE` | `/api/v1/refunds/{refund_id}` | Eliminación física. Responde `204`. `404` si no existe. |
+
+Validaciones de dominio (`422`): compra de otra tarjeta, `refund_date` anterior a la compra, suma de devoluciones mayor al `total_amount`, monto que se anula al normalizar al quantum.
+
+### 5.6 Dashboard y Proyecciones Financieras (`Dashboard`)
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/dashboard/summary` | **Resumen de Pago Mensual:** Recibe `?period=YYYY-MM` (si se omite, calcula automáticamente el **próximo mes calendario**). Devuelve totales netos por moneda (`totals_by_currency`, `out_of_pocket_by_currency`), por tarjeta (`purchases_total`, `maintenance_fee`, `card_refunds_generated`, `card_refunds_applied`, `credit_balance_carried`, `external_refunds_applied`, `unapplied_refund_balance`, `total_due`, `out_of_pocket`), por persona (`amount_due` bruto, `card_refund_share`, `external_refund_share`, `net_card_due`, `net_out_of_pocket`, `totals_by_currency`, `out_of_pocket_by_currency`, `refunds_by_currency`), las cuotas activas (`external_refund_applied`, `net_amount`) y `refund_items` con las devoluciones del período en monto negativo. |
+| `GET` | `/api/v1/dashboard/projection` | **Proyección Multi-Mes:** Recibe `?start_period=YYYY-MM&months=6`. Proyecta la evolución del pago mensual durante los próximos $M$ meses agrupado por tarjeta y por persona, extinguiendo la mantención a `$0` al terminar las cuotas y arrastrando el saldo a favor `CARD` y el remanente externo entre períodos. El saldo inicial del primer mes incluye devoluciones y cargos anteriores a `start_period`. |
 
 #### Ejemplo de Respuesta `GET /api/v1/dashboard/summary?period=2026-11`
 ```json
@@ -419,6 +483,10 @@ Todos los endpoints siguen convenciones RESTful bajo el prefijo `/api/v1` y devu
   "period": "2026-11",
   "totals_by_currency": {
     "CLP": "450000",
+    "USD": "35.50"
+  },
+  "out_of_pocket_by_currency": {
+    "CLP": "440000",
     "USD": "35.50"
   },
   "by_card": [
@@ -430,10 +498,16 @@ Todos los endpoints siguen convenciones RESTful bajo el prefijo `/api/v1` y devu
       "due_date": "2026-11-10",
       "purchases_total": "445000",
       "maintenance_fee": "5000",
-      "total_due": "450000",
+      "card_refunds_generated": "-10000",
+      "card_refunds_applied": "-10000",
+      "credit_balance_carried": "0",
+      "external_refunds_applied": "0",
+      "unapplied_refund_balance": "0",
+      "total_due": "440000",
+      "out_of_pocket": "440000",
       "by_person": [
-        { "person_id": "...551", "person_name": "Anyi", "purchases_amount": "220000", "fee_share": "2500", "amount_due": "222500" },
-        { "person_id": "...552", "person_name": "Augusto", "purchases_amount": "225000", "fee_share": "2500", "amount_due": "227500" }
+        { "person_id": "...551", "person_name": "Anyi", "purchases_amount": "220000", "fee_share": "2500", "amount_due": "222500", "card_refund_share": "-5000", "external_refund_share": "0", "net_card_due": "217500", "net_out_of_pocket": "217500" },
+        { "person_id": "...552", "person_name": "Augusto", "purchases_amount": "225000", "fee_share": "2500", "amount_due": "227500", "card_refund_share": "-5000", "external_refund_share": "0", "net_card_due": "222500", "net_out_of_pocket": "222500" }
       ]
     }
   ],
@@ -441,12 +515,16 @@ Todos los endpoints siguen convenciones RESTful bajo el prefijo `/api/v1` y devu
     {
       "person_id": "...551",
       "person_name": "Anyi",
-      "totals_by_currency": { "CLP": "222500", "USD": "17.75" }
+      "totals_by_currency": { "CLP": "217500", "USD": "17.75" },
+      "out_of_pocket_by_currency": { "CLP": "217500", "USD": "17.75" },
+      "refunds_by_currency": { "CLP": "-5000", "USD": "0.00" }
     },
     {
       "person_id": "...552",
       "person_name": "Augusto",
-      "totals_by_currency": { "CLP": "227500", "USD": "17.75" }
+      "totals_by_currency": { "CLP": "222500", "USD": "17.75" },
+      "out_of_pocket_by_currency": { "CLP": "222500", "USD": "17.75" },
+      "refunds_by_currency": { "CLP": "-5000", "USD": "0.00" }
     }
   ],
   "active_installments": [
@@ -460,10 +538,25 @@ Todos los endpoints siguen convenciones RESTful bajo el prefijo `/api/v1` y devu
       "installments_count": 3,
       "installment_label": "1/3",
       "installment_amount": "100000",
+      "external_refund_applied": "0",
+      "net_amount": "100000",
       "person_shares": [
         { "person_name": "Anyi", "amount": "50000" },
         { "person_name": "Augusto", "amount": "50000" }
       ]
+    }
+  ],
+  "refund_items": [
+    {
+      "refund_id": "...661",
+      "card_id": "...111",
+      "card_name": "Visa Santander",
+      "expense_id": "...678",
+      "description": "Aspiradora Robot",
+      "amount": "-10000",
+      "destination": "CARD",
+      "refund_date": "2026-10-20",
+      "notes": "Producto devuelto"
     }
   ]
 }
@@ -571,11 +664,11 @@ Aunque el alcance inicial (MVP) prescinde de autenticación de usuarios, el dise
 
 ---
 
-## 8. Performance, Resilience and Operational Contracts (Spec 005)
+## 8. Performance, Resilience and Operational Contracts (Spec 005 / Spec 006)
 
-### 8.1 Cota Estricta de Consultas SQL en Proyecciones Multi-Mes ($\le 5$ Queries)
-- **Problema N+1 Eliminado:** Para horizontes de proyección entre 1 y 24 meses (`/api/v1/dashboard/projection`), el sistema precarga el grafo completo de compras mediante `selectinload` (4 consultas SQL fijas) y las tarifas de mantención del rango de períodos (`WHERE period IN (...)`, 1 consulta SQL).
-- **Cota Invariante:** La ejecución nunca excede **5 consultas SQL físicas**, garantizando complejidad $O(1)$ en accesos a base de datos independiente de $M$.
+### 8.1 Cota Estricta de Consultas SQL en Proyecciones Multi-Mes ($\le 6$ Queries)
+- **Problema N+1 Eliminado:** Para horizontes de proyección entre 1 y 24 meses (`/api/v1/dashboard/projection`), el sistema precarga el grafo completo de compras mediante `selectinload` (4 consultas SQL fijas), las tarifas de mantención del rango de períodos (`WHERE period IN (...)`, 1 consulta SQL) y las devoluciones con su tarjeta mediante `joinedload` (1 consulta SQL).
+- **Cota Invariante:** La ejecución nunca excede **6 consultas SQL físicas**, garantizando complejidad $O(1)$ en accesos a base de datos independiente de $M$. La Spec 006 elevó la cota de 5 a 6 exclusivamente por la precarga de devoluciones.
 
 ### 8.2 Gestión y Resiliencia del Pool de Conexiones
 - **Parametrización con Fail-Fast:** `DB_POOL_SIZE >= 1` (default 10), `DB_MAX_OVERFLOW >= 0` (default 20), `DB_POOL_RECYCLE >= 1` (default 1800s), `DB_POOL_TIMEOUT >= 1` (default 30s) y `pool_pre_ping = True`.

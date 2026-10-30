@@ -1,13 +1,16 @@
 import uuid
 from datetime import date
 
+from fastapi import status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import EntityNotFoundError
+from app.core.exceptions import ConflictError, DomainError, EntityNotFoundError
 from app.models.expense import Expense
 from app.repositories.card_repo import CardRepository
 from app.repositories.expense_repo import ExpenseRepository
 from app.repositories.person_repo import PersonRepository
+from app.repositories.refund_repo import RefundRepository
 from app.schemas.expense import (
     ExpenseCreate,
     ExpenseScheduleResponse,
@@ -33,6 +36,7 @@ class ExpenseService:
         self.card_repo = CardRepository(db)
         self.person_repo = PersonRepository(db)
         self.expense_repo = ExpenseRepository(db)
+        self.refund_repo = RefundRepository(db)
 
     def _validate_references(self, payload: ExpenseCreate) -> None:
         card = self.card_repo.get_by_id(payload.card_id)
@@ -91,11 +95,24 @@ class ExpenseService:
     def update_expense(self, expense_id: uuid.UUID, payload: ExpenseUpdate) -> Expense:
         expense = self.get_expense(expense_id)
         self._validate_references(payload)
+        refunded_amount = self.refund_repo.sum_amount_by_expense(expense_id)
+        if payload.total_amount < refunded_amount:
+            raise DomainError(
+                "total_amount cannot be lower than the amount already refunded "
+                f"for this expense ({refunded_amount}).",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
         return self.expense_repo.update(expense, payload)
 
     def delete_expense(self, expense_id: uuid.UUID) -> None:
         expense = self.get_expense(expense_id)
-        self.expense_repo.delete(expense)
+        try:
+            self.expense_repo.delete(expense)
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise ConflictError(
+                "Cannot delete expense because it has associated refunds."
+            ) from exc
 
     def build_schedule(self, expense_id: uuid.UUID) -> ExpenseScheduleResponse:
         expense = self.get_expense(expense_id)

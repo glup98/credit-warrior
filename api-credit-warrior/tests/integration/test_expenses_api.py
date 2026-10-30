@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
 
@@ -144,3 +145,54 @@ def test_update_delete_expense_and_referential_integrity_rf08_rf10(client: TestC
     # Now card and person can be deleted cleanly
     assert client.delete(f"/api/v1/persons/{p1_id}").status_code == 204
     assert client.delete(f"/api/v1/cards/{card_id}").status_code == 204
+
+
+def test_expense_with_refunds_cannot_be_shrunk_or_deleted_rf15(client: TestClient) -> None:
+    card_id, p1_id, _ = _seed_card_and_persons(client)
+    expense = client.post(
+        "/api/v1/expenses",
+        json={
+            "card_id": card_id,
+            "description": "Refunded purchase",
+            "total_amount": "40000",
+            "purchase_date": "2026-10-16",
+            "installments_count": 1,
+            "splits": [{"person_id": p1_id, "split_type": "EQUAL"}],
+        },
+    ).json()
+    expense_id = expense["id"]
+    refund_resp = client.post(
+        "/api/v1/refunds",
+        json={
+            "card_id": card_id,
+            "expense_id": expense_id,
+            "amount": "10000",
+            "refund_date": "2026-10-20",
+            "destination": "EXTERNAL",
+        },
+    )
+    assert refund_resp.status_code == 201
+
+    payload = {
+        "card_id": card_id,
+        "description": "Refunded purchase",
+        "total_amount": "9999",
+        "purchase_date": "2026-10-16",
+        "installments_count": 1,
+        "splits": [{"person_id": p1_id, "split_type": "EQUAL"}],
+    }
+    shrink_resp = client.put(f"/api/v1/expenses/{expense_id}", json=payload)
+    assert shrink_resp.status_code == 422
+    assert Decimal(client.get(f"/api/v1/expenses/{expense_id}").json()["total_amount"]) == Decimal(
+        "40000"
+    )
+
+    payload["total_amount"] = "10000"
+    equal_resp = client.put(f"/api/v1/expenses/{expense_id}", json=payload)
+    assert equal_resp.status_code == 200
+
+    delete_resp = client.delete(f"/api/v1/expenses/{expense_id}")
+    assert delete_resp.status_code == 409
+    assert client.get(f"/api/v1/expenses/{expense_id}").status_code == 200
+    refunds = client.get(f"/api/v1/refunds?expense_id={expense_id}").json()
+    assert len(refunds) == 1

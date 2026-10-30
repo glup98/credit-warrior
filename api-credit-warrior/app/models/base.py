@@ -46,3 +46,10 @@ class FeeSourceEnum(enum.StrEnum):
     CARD_DEFAULT = "CARD_DEFAULT"
     OVERRIDE = "OVERRIDE"
 
+
+class RefundDestinationEnum(enum.StrEnum):
+    """Destination of a refund: card credit note or external bank account."""
+
+    CARD = "CARD"
+    EXTERNAL = "EXTERNAL"
+

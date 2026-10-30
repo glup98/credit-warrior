@@ -3,13 +3,13 @@ from collections.abc import Generator
 
 from fastapi.testclient import TestClient
 from sqlalchemy import event
-
-from tests.conftest import TEST_ENGINE
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
 
 
 @contextlib.contextmanager
-def capture_queries() -> Generator[list[str], None, None]:
-    """Capture all SQL statements executed on TEST_ENGINE within the context."""
+def capture_queries(engine: Engine) -> Generator[list[str], None, None]:
+    """Capture all SQL statements executed on the session's real engine."""
     executed: list[str] = []
 
     def _listener(conn, cursor, statement, parameters, context, executemany) -> None:  # type: ignore[no-untyped-def]
@@ -18,11 +18,11 @@ def capture_queries() -> Generator[list[str], None, None]:
         if not stmt_clean.startswith(("BEGIN", "COMMIT", "ROLLBACK")):
             executed.append(statement)
 
-    event.listen(TEST_ENGINE, "before_cursor_execute", _listener)
+    event.listen(engine, "before_cursor_execute", _listener)
     try:
         yield executed
     finally:
-        event.remove(TEST_ENGINE, "before_cursor_execute", _listener)
+        event.remove(engine, "before_cursor_execute", _listener)
 
 
 def _seed_test_data(client: TestClient) -> dict[str, str]:
@@ -107,14 +107,17 @@ def _seed_test_data(client: TestClient) -> dict[str, str]:
     }
 
 
-def test_dashboard_projection_query_count_is_constant_and_max_5_queries(
+def test_dashboard_projection_query_count_is_constant_and_max_6_queries(
     client: TestClient,
+    db_session: Session,
 ) -> None:
     _seed_test_data(client)
+    engine = db_session.get_bind()
+    assert isinstance(engine, Engine)
 
     query_counts: dict[int, int] = {}
     for months in (1, 6, 12, 24):
-        with capture_queries() as queries:
+        with capture_queries(engine) as queries:
             response = client.get(
                 f"/api/v1/dashboard/projection?start_period=2026-11&months={months}"
             )
@@ -122,20 +125,25 @@ def test_dashboard_projection_query_count_is_constant_and_max_5_queries(
             assert len(response.json()["periods"]) == months
             query_counts[months] = len(queries)
 
-    # Invariant: Physical queries never exceed 5 regardless of horizon length
+    # Invariant: Physical queries never exceed 6 regardless of horizon length
     for months, count in query_counts.items():
-        assert count <= 5, f"months={months} executed {count} queries (expected <= 5)"
+        assert count <= 6, f"months={months} executed {count} queries (expected <= 6)"
 
     # Strict invariant: Query count is strictly constant between 1, 6, 12 and 24 months
     assert query_counts[1] == query_counts[6] == query_counts[12] == query_counts[24]
 
 
-def test_dashboard_summary_uses_batch_fee_fetch(client: TestClient) -> None:
+def test_dashboard_summary_uses_batch_fee_fetch(
+    client: TestClient,
+    db_session: Session,
+) -> None:
     _seed_test_data(client)
+    engine = db_session.get_bind()
+    assert isinstance(engine, Engine)
 
-    with capture_queries() as queries:
+    with capture_queries(engine) as queries:
         response = client.get("/api/v1/dashboard/summary?period=2026-11")
         assert response.status_code == 200
 
-    # 4 queries for selectinload graph of expenses + 1 query for batch fees
-    assert len(queries) <= 5
+    # 4 queries for selectinload graph of expenses + 1 for batch fees + 1 for refunds
+    assert len(queries) <= 6

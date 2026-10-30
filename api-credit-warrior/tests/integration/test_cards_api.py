@@ -176,3 +176,45 @@ def test_patch_and_delete_card_and_404(client: TestClient) -> None:
     assert client.get(f"/api/v1/cards/{card_id}").status_code == 404
     assert client.patch(f"/api/v1/cards/{uuid.uuid4()}", json={"name": "X"}).status_code == 404
     assert client.delete(f"/api/v1/cards/{uuid.uuid4()}").status_code == 404
+
+
+def test_delete_card_with_refunds_returns_409_and_deactivation_allowed_rf16(
+    client: TestClient,
+) -> None:
+    card = client.post(
+        "/api/v1/cards",
+        json={"name": "CMR Refunds", "closing_day": 25, "due_day": 10},
+    ).json()
+    card_id = card["id"]
+    person = client.post("/api/v1/persons", json={"name": "Anyi"}).json()
+    expense = client.post(
+        "/api/v1/expenses",
+        json={
+            "card_id": card_id,
+            "description": "Refunded purchase",
+            "total_amount": "10000",
+            "purchase_date": "2026-10-16",
+            "installments_count": 1,
+            "splits": [{"person_id": person["id"], "split_type": "EQUAL"}],
+        },
+    ).json()
+    refund_resp = client.post(
+        "/api/v1/refunds",
+        json={
+            "card_id": card_id,
+            "expense_id": expense["id"],
+            "amount": "5000",
+            "refund_date": "2026-10-20",
+            "destination": "CARD",
+        },
+    )
+    assert refund_resp.status_code == 201
+
+    delete_resp = client.delete(f"/api/v1/cards/{card_id}")
+    assert delete_resp.status_code == 409
+    assert client.get(f"/api/v1/cards/{card_id}").status_code == 200
+
+    deactivate_resp = client.patch(f"/api/v1/cards/{card_id}", json={"is_active": False})
+    assert deactivate_resp.status_code == 200
+    assert deactivate_resp.json()["is_active"] is False
+    assert client.delete(f"/api/v1/cards/{card_id}").status_code == 409

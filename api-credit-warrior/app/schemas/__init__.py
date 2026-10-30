@@ -11,6 +11,7 @@ from app.schemas.dashboard import (
     DashboardProjectionResponse,
     DashboardSummaryResponse,
     PersonMonthlySummary,
+    RefundItem,
 )
 from app.schemas.expense import (
     ExpenseCreate,
@@ -23,6 +24,7 @@ from app.schemas.expense import (
     PersonShareScheduleItem,
 )
 from app.schemas.person import PersonCreate, PersonRead, PersonUpdate
+from app.schemas.refund import RefundCreate, RefundResponse, RefundUpdate
 
 __all__ = [
     "ActiveInstallmentItem",
@@ -48,4 +50,8 @@ __all__ = [
     "PersonRead",
     "PersonShareScheduleItem",
     "PersonUpdate",
+    "RefundCreate",
+    "RefundItem",
+    "RefundResponse",
+    "RefundUpdate",
 ]

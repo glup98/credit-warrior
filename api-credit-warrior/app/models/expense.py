@@ -26,6 +26,7 @@ from app.models.base import Base, SplitTypeEnum, TimestampMixin
 if TYPE_CHECKING:
     from app.models.card import Card
     from app.models.person import Person
+    from app.models.refund import Refund
 
 
 class Expense(Base, TimestampMixin):
@@ -69,6 +70,11 @@ class Expense(Base, TimestampMixin):
         "ExpenseSplit",
         back_populates="expense",
         cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    refunds: Mapped[list["Refund"]] = relationship(
+        "Refund",
+        back_populates="expense",
         passive_deletes=True,
     )
 

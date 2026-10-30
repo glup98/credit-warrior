@@ -20,6 +20,7 @@ from app.models.base import Base, CurrencyEnum, TimestampMixin
 if TYPE_CHECKING:
     from app.models.card_monthly_fee import CardMonthlyFee
     from app.models.expense import Expense
+    from app.models.refund import Refund
 
 
 class Card(Base, TimestampMixin):
@@ -68,6 +69,11 @@ class Card(Base, TimestampMixin):
         "CardMonthlyFee",
         back_populates="card",
         cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    refunds: Mapped[list["Refund"]] = relationship(
+        "Refund",
+        back_populates="card",
         passive_deletes=True,
     )
 

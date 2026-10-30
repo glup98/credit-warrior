@@ -997,6 +997,294 @@
         }
       }
     },
+    "/api/v1/refunds": {
+      "get": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "List Refunds",
+        "operationId": "list_refunds_api_v1_refunds_get",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Card Id"
+            }
+          },
+          {
+            "name": "expense_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expense Id"
+            }
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RefundDestinationEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RefundResponse"
+                  },
+                  "title": "Response List Refunds Api V1 Refunds Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Create Refund",
+        "operationId": "create_refund_api_v1_refunds_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refunds/{refund_id}": {
+      "get": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Get Refund",
+        "operationId": "get_refund_api_v1_refunds__refund_id__get",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Refund Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Update Refund",
+        "operationId": "update_refund_api_v1_refunds__refund_id__patch",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Refund Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Delete Refund",
+        "operationId": "delete_refund_api_v1_refunds__refund_id__delete",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Refund Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dashboard/summary": {
       "get": {
         "tags": [
@@ -1178,6 +1466,16 @@
           "installment_amount": {
             "type": "string",
             "title": "Installment Amount"
+          },
+          "external_refund_applied": {
+            "type": "string",
+            "title": "External Refund Applied",
+            "default": "0"
+          },
+          "net_amount": {
+            "type": "string",
+            "title": "Net Amount",
+            "default": "0"
           },
           "person_shares": {
             "items": {
@@ -1376,9 +1674,39 @@
             "title": "Maintenance Fee",
             "default": "0"
           },
+          "card_refunds_generated": {
+            "type": "string",
+            "title": "Card Refunds Generated",
+            "default": "0"
+          },
+          "card_refunds_applied": {
+            "type": "string",
+            "title": "Card Refunds Applied",
+            "default": "0"
+          },
+          "credit_balance_carried": {
+            "type": "string",
+            "title": "Credit Balance Carried",
+            "default": "0"
+          },
+          "external_refunds_applied": {
+            "type": "string",
+            "title": "External Refunds Applied",
+            "default": "0"
+          },
+          "unapplied_refund_balance": {
+            "type": "string",
+            "title": "Unapplied Refund Balance",
+            "default": "0"
+          },
           "total_due": {
             "type": "string",
             "title": "Total Due"
+          },
+          "out_of_pocket": {
+            "type": "string",
+            "title": "Out Of Pocket",
+            "default": "0"
           },
           "by_person": {
             "items": {
@@ -1424,6 +1752,26 @@
           "amount_due": {
             "type": "string",
             "title": "Amount Due"
+          },
+          "card_refund_share": {
+            "type": "string",
+            "title": "Card Refund Share",
+            "default": "0"
+          },
+          "external_refund_share": {
+            "type": "string",
+            "title": "External Refund Share",
+            "default": "0"
+          },
+          "net_card_due": {
+            "type": "string",
+            "title": "Net Card Due",
+            "default": "0"
+          },
+          "net_out_of_pocket": {
+            "type": "string",
+            "title": "Net Out Of Pocket",
+            "default": "0"
           }
         },
         "type": "object",
@@ -1652,6 +2000,16 @@
             "type": "object",
             "title": "Totals By Currency"
           },
+          "out_of_pocket_by_currency": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CurrencyEnum"
+            },
+            "type": "object",
+            "title": "Out Of Pocket By Currency"
+          },
           "by_card": {
             "items": {
               "$ref": "#/components/schemas/CardMonthlySummary"
@@ -1672,6 +2030,13 @@
             },
             "type": "array",
             "title": "Active Installments"
+          },
+          "refund_items": {
+            "items": {
+              "$ref": "#/components/schemas/RefundItem"
+            },
+            "type": "array",
+            "title": "Refund Items"
           }
         },
         "type": "object",
@@ -2216,6 +2581,26 @@
             },
             "type": "object",
             "title": "Totals By Currency"
+          },
+          "out_of_pocket_by_currency": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CurrencyEnum"
+            },
+            "type": "object",
+            "title": "Out Of Pocket By Currency"
+          },
+          "refunds_by_currency": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CurrencyEnum"
+            },
+            "type": "object",
+            "title": "Refunds By Currency"
           }
         },
         "type": "object",
@@ -2342,6 +2727,299 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PersonUpdate"
+      },
+      "RefundCreate": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id"
+          },
+          "expense_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "refund_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Refund Date"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RefundDestinationEnum"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "card_id",
+          "amount",
+          "refund_date",
+          "destination"
+        ],
+        "title": "RefundCreate"
+      },
+      "RefundDestinationEnum": {
+        "type": "string",
+        "enum": [
+          "CARD",
+          "EXTERNAL"
+        ],
+        "title": "RefundDestinationEnum",
+        "description": "Destination of a refund: card credit note or external bank account."
+      },
+      "RefundItem": {
+        "properties": {
+          "refund_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Refund Id"
+          },
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id"
+          },
+          "card_name": {
+            "type": "string",
+            "title": "Card Name"
+          },
+          "expense_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RefundDestinationEnum"
+          },
+          "refund_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Refund Date"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "refund_id",
+          "card_id",
+          "card_name",
+          "expense_id",
+          "description",
+          "amount",
+          "destination",
+          "refund_date",
+          "notes"
+        ],
+        "title": "RefundItem"
+      },
+      "RefundResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id"
+          },
+          "expense_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Id"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "refund_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Refund Date"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RefundDestinationEnum"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "card_id",
+          "expense_id",
+          "amount",
+          "refund_date",
+          "destination",
+          "notes",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RefundResponse"
+      },
+      "RefundUpdate": {
+        "properties": {
+          "card_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Id"
+          },
+          "expense_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "refund_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Date"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundDestinationEnum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RefundUpdate"
       },
       "SplitTypeEnum": {
         "type": "string",
