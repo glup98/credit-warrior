@@ -13,6 +13,7 @@ import type { ExpenseRead, CardRead, PersonRead } from '@/types/api.types';
 
 vi.mock('@/hooks/queries/use-expenses', () => ({
   useExpenses: vi.fn(),
+  useExpense: vi.fn().mockReturnValue({ data: undefined, isLoading: false, isError: false }),
   useExpenseSchedule: vi.fn().mockReturnValue({ data: null, isLoading: false, isError: false }),
   useUpdateExpense: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteExpense: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),

@@ -58,7 +58,7 @@ describe('ArchiveCardAlertDialog Component (Spec 003 T3)', () => {
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: /esta tarjeta tiene compras asociadas/i }),
+      screen.getByRole('heading', { name: /esta tarjeta tiene compras o devoluciones asociadas/i }),
     ).toBeInTheDocument();
     expect(screen.getByText(/banco de chile signature/i)).toBeInTheDocument();
     expect(

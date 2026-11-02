@@ -3,17 +3,47 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExpenseScheduleDrawer } from './expense-schedule-drawer';
-import { useExpenseSchedule } from '@/hooks/queries/use-expenses';
+import { useExpenseSchedule, useExpense } from '@/hooks/queries/use-expenses';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type { ExpenseScheduleResponse } from '@/types/api.types';
+import type { ExpenseRead, ExpenseScheduleResponse } from '@/types/api.types';
 
 vi.mock('@/hooks/queries/use-expenses', () => ({
   useExpenseSchedule: vi.fn(),
+  useExpense: vi.fn(),
 }));
 
 vi.mock('@/hooks/use-media-query', () => ({
   useMediaQuery: vi.fn(),
 }));
+
+vi.mock('@/features/refunds/components/expense-refunds-block', () => ({
+  ExpenseRefundsBlock: ({ onRegister }: { onRegister?: () => void }) => (
+    <div data-testid="expense-refunds-block">
+      <button type="button" onClick={() => onRegister?.()}>
+        Registrar devolución
+      </button>
+    </div>
+  ),
+}));
+
+vi.mock('@/features/refunds/components/refund-form-dialog', () => ({
+  RefundFormDialog: ({ open }: { open?: boolean }) =>
+    open ? <div data-testid="refund-form-dialog" /> : null,
+}));
+
+const mockExpense: ExpenseRead = {
+  id: '11111111-1111-4111-8111-111111111111',
+  card_id: '22222222-2222-4222-8222-222222222222',
+  description: 'Supermercado Líder',
+  total_amount: '120000',
+  purchase_date: '2026-10-16',
+  installments_count: 3,
+  first_billing_override: null,
+  notes: null,
+  splits: [],
+  created_at: '2026-10-16T12:00:00Z',
+  updated_at: '2026-10-16T12:00:00Z',
+};
 
 const mockScheduleData: ExpenseScheduleResponse = {
   expense_id: '11111111-1111-4111-8111-111111111111',
@@ -97,6 +127,11 @@ describe('ExpenseScheduleDrawer Component (Spec 005 T4)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useMediaQuery).mockReturnValue(true); // Desktop mode por defecto
+    vi.mocked(useExpense).mockReturnValue({
+      data: mockExpense,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useExpense>);
   });
 
   it('muestra skeleton de carga cuando useExpenseSchedule está cargando', () => {
@@ -264,5 +299,118 @@ describe('ExpenseScheduleDrawer Component (Spec 005 T4)', () => {
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Supermercado Líder')).toBeInTheDocument();
+  });
+
+  it('mantiene el monto bruto y oculta la cobertura cuando no hay devoluciones EXTERNAL', () => {
+    vi.mocked(useExpenseSchedule).mockReturnValue({
+      data: mockScheduleData,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useExpenseSchedule>);
+
+    render(
+      <ExpenseScheduleDrawer
+        expenseId={mockScheduleData.expense_id}
+        open={true}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('columnheader', { name: /^monto$/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^desglose$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/bruto/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/-\$[\d.]+ devolución/i)).not.toBeInTheDocument();
+  });
+
+  it('muestra el monto neto, la cobertura negativa, el bruto y la cuota cubierta', () => {
+    const coveredSchedule: ExpenseScheduleResponse = {
+      ...mockScheduleData,
+      schedule: [
+        {
+          ...mockScheduleData.schedule[0],
+          external_refund_applied: '-10000',
+          net_amount: '30000',
+        },
+        {
+          ...mockScheduleData.schedule[1],
+          external_refund_applied: '-30000',
+          net_amount: '10000',
+        },
+        {
+          ...mockScheduleData.schedule[2],
+          external_refund_applied: '-40000',
+          net_amount: '0',
+        },
+      ],
+    };
+
+    vi.mocked(useExpenseSchedule).mockReturnValue({
+      data: coveredSchedule,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useExpenseSchedule>);
+
+    render(
+      <ExpenseScheduleDrawer
+        expenseId={mockScheduleData.expense_id}
+        open={true}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('columnheader', { name: /monto neto/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /desglose bruto/i })).toBeInTheDocument();
+    expect(screen.getByText('$30.000')).toBeInTheDocument();
+    expect(screen.getByText(/-\$10\.000 devolución/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/bruto \$40\.000/i)).toHaveLength(3);
+    expect(screen.getByText('Cubierta')).toBeInTheDocument();
+  });
+
+  it('renderiza el bloque de devoluciones y abre el formulario precargado', async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(useExpenseSchedule).mockReturnValue({
+      data: mockScheduleData,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useExpenseSchedule>);
+
+    render(
+      <ExpenseScheduleDrawer
+        expenseId={mockScheduleData.expense_id}
+        open={true}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('expense-refunds-block')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /registrar devolución/i }));
+
+    expect(screen.getByTestId('refund-form-dialog')).toBeInTheDocument();
+  });
+
+  it('no renderiza el bloque de devoluciones si el detalle del gasto no está disponible', () => {
+    vi.mocked(useExpense).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+    } as unknown as ReturnType<typeof useExpense>);
+
+    vi.mocked(useExpenseSchedule).mockReturnValue({
+      data: mockScheduleData,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useExpenseSchedule>);
+
+    render(
+      <ExpenseScheduleDrawer
+        expenseId={mockScheduleData.expense_id}
+        open={true}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('expense-refunds-block')).not.toBeInTheDocument();
   });
 });

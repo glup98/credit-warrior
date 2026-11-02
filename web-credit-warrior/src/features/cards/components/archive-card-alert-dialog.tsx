@@ -59,14 +59,14 @@ export function ArchiveCardAlertDialog({
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2 text-text-primary">
             <Archive className="h-5 w-5 text-accent-usd" />
-            Esta tarjeta tiene compras asociadas
+            Esta tarjeta tiene compras o devoluciones asociadas
           </AlertDialogTitle>
           <AlertDialogDescription className="text-text-muted">
             La tarjeta{' '}
             <span className="font-semibold text-text-primary">&quot;{card.name}&quot;</span>{' '}
             no se puede eliminar definitivamente para preservar la integridad de tu historial
             financiero. Al archivarla, no estará disponible para registrar nuevas compras,
-            pero mantendrás intactos sus desgloses y proyecciones anteriores.
+            pero mantendrás intactos sus desgloses, devoluciones y proyecciones anteriores.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

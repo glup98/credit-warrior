@@ -250,7 +250,7 @@ describe('CardsView Component (Spec 003 T5)', () => {
     // Delete dialog closed and Archive dialog opened
     expect(
       await screen.findByRole('heading', {
-        name: /esta tarjeta tiene compras asociadas/i,
+        name: /esta tarjeta tiene compras o devoluciones asociadas/i,
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /archivar tarjeta/i })).toBeInTheDocument();

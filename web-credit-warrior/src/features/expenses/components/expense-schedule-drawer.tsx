@@ -9,7 +9,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { useExpenseSchedule } from '@/hooks/queries/use-expenses';
+import { useExpense, useExpenseSchedule } from '@/hooks/queries/use-expenses';
 import {
   Dialog,
   DialogContent,
@@ -26,7 +26,15 @@ import {
 } from '@/components/ui/drawer';
 import { CurrencyBadge } from '@/components/shared/currency-badge';
 import { Badge } from '@/components/ui/badge';
-import { formatDate, formatCurrency, formatPeriod, type Currency } from '@/lib/formatters';
+import { ExpenseRefundsBlock } from '@/features/refunds/components/expense-refunds-block';
+import { RefundFormDialog } from '@/features/refunds/components/refund-form-dialog';
+import {
+  formatDate,
+  formatCurrency,
+  formatPeriod,
+  formatSignedCurrency,
+  type Currency,
+} from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type { CurrencyEnum } from '@/types/api.types';
 
@@ -61,7 +69,16 @@ export function ExpenseScheduleDrawer({
     refetch,
   } = useExpenseSchedule(open && expenseId ? expenseId : '');
 
+  const { data: expense } = useExpense(open && expenseId ? expenseId : '');
+  const [refundFormOpen, setRefundFormOpen] = React.useState(false);
+
   const currency = (scheduleData?.currency ?? 'CLP') as Currency;
+
+  const hasExternalCoverage = Boolean(
+    scheduleData?.schedule.some(
+      (item) => Number(item.external_refund_applied ?? '0') !== 0,
+    ),
+  );
 
   const content = (
     <div className={cn('space-y-4 text-text-primary', className)}>
@@ -145,8 +162,12 @@ export function ExpenseScheduleDrawer({
                   <th className="px-3 py-2.5">Cuota</th>
                   <th className="px-3 py-2.5">Facturación / Corte</th>
                   <th className="px-3 py-2.5">Vencimiento / Pago</th>
-                  <th className="px-3 py-2.5 text-right">Monto</th>
-                  <th className="px-3 py-2.5">Desglose</th>
+                  <th className="px-3 py-2.5 text-right">
+                    {hasExternalCoverage ? 'Monto neto' : 'Monto'}
+                  </th>
+                  <th className="px-3 py-2.5">
+                    {hasExternalCoverage ? 'Desglose bruto' : 'Desglose'}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle/50">
@@ -154,6 +175,10 @@ export function ExpenseScheduleDrawer({
                   const isCurrent = Boolean(
                     activePeriod && item.payment_period === activePeriod,
                   );
+                  const coverage = Number(item.external_refund_applied ?? '0');
+                  const hasCoverage = coverage !== 0;
+                  const netAmount = item.net_amount ?? item.installment_amount;
+                  const isFullyCovered = hasCoverage && Number(netAmount) === 0;
 
                   return (
                     <tr
@@ -199,9 +224,43 @@ export function ExpenseScheduleDrawer({
                         </div>
                       </td>
 
-                      {/* Monto de la cuota */}
-                      <td className="px-3 py-3 align-top text-right font-mono font-semibold text-text-primary tabular-nums whitespace-nowrap">
-                        {formatCurrency(item.installment_amount, currency)}
+                      {/* Monto de la cuota: neto cuando existe cobertura EXTERNAL */}
+                      <td className="px-3 py-3 align-top text-right whitespace-nowrap">
+                        {hasExternalCoverage ? (
+                          <div className="flex flex-col items-end gap-0.5">
+                            <span
+                              className={cn(
+                                'font-mono font-semibold tabular-nums',
+                                isFullyCovered ? 'text-accent-clp' : 'text-text-primary',
+                              )}
+                            >
+                              {formatCurrency(netAmount, currency)}
+                            </span>
+                            {hasCoverage && (
+                              <span className="font-mono text-[10px] text-accent-clp tabular-nums">
+                                {formatSignedCurrency(
+                                  item.external_refund_applied,
+                                  currency,
+                                )}{' '}
+                                devolución
+                              </span>
+                            )}
+                            {hasCoverage && (
+                              <span className="font-mono text-[10px] text-text-muted tabular-nums">
+                                Bruto {formatCurrency(item.installment_amount, currency)}
+                              </span>
+                            )}
+                            {isFullyCovered && (
+                              <Badge className="bg-accent-clp/20 text-accent-clp border-accent-clp/40 text-[10px] py-0 px-1.5">
+                                Cubierta
+                              </Badge>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="font-mono font-semibold text-text-primary tabular-nums">
+                            {formatCurrency(item.installment_amount, currency)}
+                          </span>
+                        )}
                       </td>
 
                       {/* Desglose individual de participantes */}
@@ -229,6 +288,15 @@ export function ExpenseScheduleDrawer({
             </table>
           </div>
 
+          {/* Devoluciones de la compra y alta contextual */}
+          {expense && (
+            <ExpenseRefundsBlock
+              expense={expense}
+              currency={currency}
+              onRegister={() => setRefundFormOpen(true)}
+            />
+          )}
+
           {/* Pie informativo: Garantía de zero-financial-math en cliente */}
           <div className="flex items-start gap-2.5 rounded-lg border border-border-subtle/50 bg-elevated/40 p-3 text-xs text-text-muted">
             <Info className="h-4 w-4 shrink-0 text-accent-clp mt-0.5" />
@@ -242,43 +310,54 @@ export function ExpenseScheduleDrawer({
     </div>
   );
 
+  const refundFormNode =
+    refundFormOpen && expense ? (
+      <RefundFormDialog open onOpenChange={setRefundFormOpen} expense={expense} />
+    ) : null;
+
   if (isDesktop) {
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto border border-border-subtle bg-surface shadow-2xl sm:rounded-2xl p-6">
-          <DialogHeader className="pb-2 text-left">
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-text-primary">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-clp/15 text-accent-clp">
-                <CalendarRange className="h-4 w-4" />
-              </span>
-              <span>Cronograma de amortización</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-text-muted">
-              Detalle oficial de cuotas, fechas de corte y vencimiento proyectadas por el servidor.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="pt-1">{content}</div>
-        </DialogContent>
-      </Dialog>
+      <>
+        <Dialog open={open} onOpenChange={onOpenChange}>
+          <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto border border-border-subtle bg-surface shadow-2xl sm:rounded-2xl p-6">
+            <DialogHeader className="pb-2 text-left">
+              <DialogTitle className="flex items-center gap-2 text-lg font-bold text-text-primary">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-clp/15 text-accent-clp">
+                  <CalendarRange className="h-4 w-4" />
+                </span>
+                <span>Cronograma de amortización</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-text-muted">
+                Detalle oficial de cuotas, fechas de corte y vencimiento proyectadas por el servidor.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="pt-1">{content}</div>
+          </DialogContent>
+        </Dialog>
+        {refundFormNode}
+      </>
     );
   }
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[90dvh] border-border-subtle bg-surface px-4 pb-6 pt-2">
-        <DrawerHeader className="text-left pb-2">
-          <DrawerTitle className="flex items-center gap-2 text-lg font-bold text-text-primary">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-clp/15 text-accent-clp">
-              <CalendarRange className="h-4 w-4" />
-            </span>
-            <span>Cronograma de amortización</span>
-          </DrawerTitle>
-          <DrawerDescription className="text-xs text-text-muted">
-            Detalle oficial de cuotas, fechas de corte y vencimiento proyectadas por el servidor.
-          </DrawerDescription>
-        </DrawerHeader>
-        <div className="overflow-y-auto pt-1">{content}</div>
-      </DrawerContent>
-    </Drawer>
+    <>
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerContent className="max-h-[90dvh] border-border-subtle bg-surface px-4 pb-6 pt-2">
+          <DrawerHeader className="text-left pb-2">
+            <DrawerTitle className="flex items-center gap-2 text-lg font-bold text-text-primary">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-clp/15 text-accent-clp">
+                <CalendarRange className="h-4 w-4" />
+              </span>
+              <span>Cronograma de amortización</span>
+            </DrawerTitle>
+            <DrawerDescription className="text-xs text-text-muted">
+              Detalle oficial de cuotas, fechas de corte y vencimiento proyectadas por el servidor.
+            </DrawerDescription>
+          </DrawerHeader>
+          <div className="overflow-y-auto pt-1">{content}</div>
+        </DrawerContent>
+      </Drawer>
+      {refundFormNode}
+    </>
   );
 }

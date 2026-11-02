@@ -27,6 +27,7 @@ import type {
 
 vi.mock('@/hooks/queries/use-expenses', () => ({
   useExpenses: vi.fn(),
+  useExpense: vi.fn().mockReturnValue({ data: undefined, isLoading: false, isError: false }),
   useExpenseSchedule: vi.fn(),
   useUpdateExpense: vi.fn(),
   useDeleteExpense: vi.fn(),

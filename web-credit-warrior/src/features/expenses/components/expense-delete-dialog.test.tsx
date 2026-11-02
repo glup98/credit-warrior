@@ -203,4 +203,78 @@ describe('ExpenseDeleteDialog Component (Spec 005 T5)', () => {
     expect(toast.error).toHaveBeenCalledWith('No se pudo eliminar la compra');
     expect(handleOpenChange).not.toHaveBeenCalledWith(false);
   });
+
+  it('handles a 409 conflict by explaining the refunds and linking to the refund list', async () => {
+    const user = userEvent.setup();
+    mockMutateAsync.mockRejectedValueOnce(
+      new ApiError(409, 'Expense has associated refunds'),
+    );
+
+    renderDialog(
+      <ExpenseDeleteDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        expense={mockExpense}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /eliminar compra/i }));
+
+    expect(
+      screen.getByText(/esta compra tiene devoluciones registradas/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/elimínalas primero desde la vista de devoluciones/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/"Supermercado Líder"/i)).toBeInTheDocument();
+
+    const refundsLink = screen.getByRole('link', {
+      name: /ver devoluciones de esta compra/i,
+    });
+    expect(refundsLink).toHaveAttribute(
+      'href',
+      `/refunds?expense_id=${mockExpense.id}`,
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('resets the conflict view when the dialog is closed and reopened', async () => {
+    const user = userEvent.setup();
+    mockMutateAsync.mockRejectedValueOnce(
+      new ApiError(409, 'Expense has associated refunds'),
+    );
+
+    const { rerender } = renderDialog(
+      <ExpenseDeleteDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        expense={mockExpense}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /eliminar compra/i }));
+    expect(
+      screen.getByText(/esta compra tiene devoluciones registradas/i),
+    ).toBeInTheDocument();
+
+    rerender(
+      <ExpenseDeleteDialog
+        open={false}
+        onOpenChange={vi.fn()}
+        expense={mockExpense}
+      />,
+    );
+    rerender(
+      <ExpenseDeleteDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        expense={mockExpense}
+      />,
+    );
+
+    expect(screen.getByText('¿Eliminar esta compra?')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/esta compra tiene devoluciones registradas/i),
+    ).not.toBeInTheDocument();
+  });
 });
