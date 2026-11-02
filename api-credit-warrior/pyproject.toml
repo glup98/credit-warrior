@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "api-credit-warrior"
 version = "0.1.0"
 description = "Backend API for shared credit card expense tracking, billing cycle calculation, and on-the-fly installment projections."
-readme = "constitution.md"
+readme = "docs/constitution.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0,<1.0.0",
