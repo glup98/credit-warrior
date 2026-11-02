@@ -1,0 +1,16 @@
+node_modules
+.next
+coverage
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+!.env.example
+
+# Not needed to build the app.
+.git
+specs
+.agents
+docs
+Dockerfile
+.dockerignore

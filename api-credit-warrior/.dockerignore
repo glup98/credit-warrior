@@ -1,0 +1,19 @@
+# Local development state, never part of the image.
+.venv
+__pycache__
+**/__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+*.egg-info
+.env
+.env.*
+!.env.example
+
+# Not needed at runtime.
+tests
+specs
+.agents
+openapi.json
+docs/resume-api.md
