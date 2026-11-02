@@ -3,14 +3,21 @@
 import * as React from 'react';
 import { TrendingUp, BarChart3 } from 'lucide-react';
 import {
-  BarChart,
+  ComposedChart,
   Bar,
+  Line,
   XAxis,
   YAxis,
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { formatCurrency, formatPeriod, toCents } from '@/lib/formatters';
+import {
+  formatCurrency,
+  formatPeriod,
+  formatSignedCurrency,
+  toCents,
+  toSignedCents,
+} from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type {
   CurrencyEnum,
@@ -70,12 +77,17 @@ export function ProjectionChart({
       const periodLabel = formatPeriod(p.period, 'short');
       const totalAmountStr = p.totals_by_currency?.[selectedCurrency] ?? '0';
       const totalCents = toCents(totalAmountStr);
+      const cashAmountStr =
+        p.out_of_pocket_by_currency?.[selectedCurrency] ?? totalAmountStr;
+      const cashCents = toSignedCents(cashAmountStr);
 
       const entry: Record<string, unknown> = {
         period: p.period,
         periodLabel,
         totalAmountStr,
         totalNumber: totalCents / 100,
+        cashAmountStr,
+        cashNumber: cashCents / 100,
       };
 
       for (const person of p.by_person ?? []) {
@@ -90,7 +102,12 @@ export function ProjectionChart({
     });
   }, [projection, selectedCurrency]);
 
-  const hasDataInCurrency = chartData.some((d) => (d.totalNumber as number) > 0);
+  const hasDataInCurrency = chartData.some(
+    (d) => (d.totalNumber as number) > 0 || (d.cashNumber as number) !== 0,
+  );
+  const hasCashDifference = chartData.some(
+    (d) => (d.cashNumber as number) !== (d.totalNumber as number),
+  );
 
   if (!projection || !projection.periods || projection.periods.length === 0) {
     return (
@@ -172,7 +189,7 @@ export function ProjectionChart({
           <>
             <div className="w-full h-[280px]">
               <ResponsiveContainer width="100%" height={280}>
-                <BarChart
+                <ComposedChart
                   data={chartData}
                   margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                   onClick={(state: unknown) => {
@@ -207,7 +224,7 @@ export function ProjectionChart({
                   />
                   <Tooltip
                     cursor={{ fill: 'rgba(26, 29, 40, 0.4)' }}
-                    content={<CustomChartTooltip selectedCurrency={selectedCurrency} participantsList={participantsList} />}
+                    content={<CustomChartTooltip selectedCurrency={selectedCurrency} participantsList={participantsList} hasCashDifference={hasCashDifference} />}
                   />
                   {participantsList.map((p) => (
                     <Bar
@@ -220,7 +237,18 @@ export function ProjectionChart({
                       className="cursor-pointer transition-opacity hover:opacity-90"
                     />
                   ))}
-                </BarChart>
+                  {hasCashDifference && (
+                    <Line
+                      type="monotone"
+                      dataKey="cashNumber"
+                      name="Caja real"
+                      stroke="#F59E0B"
+                      strokeWidth={2}
+                      dot={false}
+                      activeDot={{ r: 3 }}
+                    />
+                  )}
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
 
@@ -237,6 +265,12 @@ export function ProjectionChart({
                     <span className="truncate max-w-[120px]">{p.name}</span>
                   </div>
                 ))}
+                {hasCashDifference && (
+                  <div className="flex items-center gap-1.5 text-xs text-text-secondary">
+                    <span className="h-0.5 w-4 rounded-full bg-accent-warning" />
+                    <span>Caja real</span>
+                  </div>
+                )}
               </div>
 
               {/* Botones accesibles de salto a período */}
@@ -268,6 +302,7 @@ interface CustomChartTooltipProps {
   }>;
   selectedCurrency: CurrencyEnum;
   participantsList: Array<{ id: string; name: string; color: string }>;
+  hasCashDifference: boolean;
 }
 
 function CustomChartTooltip({
@@ -275,6 +310,7 @@ function CustomChartTooltip({
   payload,
   selectedCurrency,
   participantsList,
+  hasCashDifference,
 }: CustomChartTooltipProps) {
   if (!active || !payload || !payload.length) return null;
   const data = payload[0]?.payload;
@@ -315,6 +351,15 @@ function CustomChartTooltip({
           );
         })}
       </div>
+
+      {hasCashDifference && (
+        <div className="flex items-center justify-between gap-2 border-t border-border-subtle/50 pt-1.5 text-xs">
+          <span className="text-text-muted">Caja real</span>
+          <span className="font-mono font-semibold tabular-nums text-text-primary">
+            {formatSignedCurrency(data.cashAmountStr as string, selectedCurrency)}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

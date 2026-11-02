@@ -53,6 +53,7 @@ vi.mock('@/hooks/queries/use-persons', () => ({
 
 vi.mock('@/hooks/queries/use-expenses', () => ({
   useExpenseSchedule: vi.fn(),
+  useExpense: vi.fn().mockReturnValue({ data: undefined, isLoading: false, isError: false }),
 }));
 
 vi.mock('@/hooks/use-media-query', () => ({
@@ -345,8 +346,8 @@ describe('Dashboard E2E Integration Suite', () => {
     expect(screen.getByText(/noviembre 2026/i)).toBeInTheDocument();
 
     // 2. Tarjetas de Resumen KPI
-    expect(screen.getByText(/total a pagar clp/i)).toBeInTheDocument();
-    expect(screen.getByText(/total a pagar usd/i)).toBeInTheDocument();
+    expect(screen.getByText(/deuda de tarjeta clp/i)).toBeInTheDocument();
+    expect(screen.getByText(/deuda de tarjeta usd/i)).toBeInTheDocument();
     expect(screen.getAllByText('$150.000').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('US$45.50').length).toBeGreaterThanOrEqual(1);
 
@@ -497,6 +498,6 @@ describe('Dashboard E2E Integration Suite', () => {
 
     // Se renderiza el selector y componentes del Dashboard montado a través de HomePage
     expect(screen.getByText(/noviembre 2026/i)).toBeInTheDocument();
-    expect(screen.getByText(/total a pagar clp/i)).toBeInTheDocument();
+    expect(screen.getByText(/deuda de tarjeta clp/i)).toBeInTheDocument();
   });
 });

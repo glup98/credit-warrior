@@ -208,4 +208,74 @@ describe('CardBreakdownSection Component (Spec 009 T7)', () => {
       screen.getByText(/no se registran cobros pendientes para ninguna tarjeta en este período/i),
     ).toBeInTheDocument();
   });
+
+  it('renders the refund breakdown and net per person when refund fields are present', () => {
+    const cardWithRefunds: CardMonthlySummary = {
+      ...mockByCard[0],
+      card_refunds_applied: '-10000',
+      external_refunds_applied: '-5000',
+      credit_balance_carried: '2000',
+      unapplied_refund_balance: '1500',
+      out_of_pocket: '109500',
+      by_person: [
+        {
+          person_id: 'p-1',
+          person_name: 'Glup',
+          purchases_amount: '80000',
+          fee_share: '2250',
+          amount_due: '82250',
+          card_refund_share: '-4000',
+          external_refund_share: '-2500',
+          net_card_due: '78250',
+          net_out_of_pocket: '75750',
+        },
+      ],
+    };
+
+    render(
+      <CardBreakdownSection byCard={[cardWithRefunds]} cardsMap={mockCardsMap} />,
+    );
+
+    expect(screen.getByText(/crédito aplicado/i)).toBeInTheDocument();
+    expect(screen.getByText('-$10.000')).toBeInTheDocument();
+    expect(screen.getByText(/cobertura externa/i)).toBeInTheDocument();
+    expect(screen.getByText('-$5.000')).toBeInTheDocument();
+    expect(screen.getByText(/saldo arrastrado/i)).toBeInTheDocument();
+    expect(screen.getByText('$2.000')).toBeInTheDocument();
+    expect(screen.getByText(/efectivo sin aplicar/i)).toBeInTheDocument();
+    expect(screen.getByText('$1.500')).toBeInTheDocument();
+
+    expect(screen.getByText(/caja real/i)).toBeInTheDocument();
+    expect(screen.getByText('$109.500')).toBeInTheDocument();
+
+    expect(screen.getByText(/dev\. tarjeta/i)).toBeInTheDocument();
+    expect(screen.getByText('-$4.000')).toBeInTheDocument();
+    expect(screen.getByText(/dev\. externa/i)).toBeInTheDocument();
+    expect(screen.getByText('-$2.500')).toBeInTheDocument();
+    expect(screen.getByText(/neto tarjeta/i)).toBeInTheDocument();
+    expect(screen.getByText('$78.250')).toBeInTheDocument();
+    expect(screen.getByText('$75.750')).toBeInTheDocument();
+  });
+
+  it('does not render the refund breakdown when every refund field is zero', () => {
+    render(<CardBreakdownSection byCard={mockByCard} cardsMap={mockCardsMap} />);
+
+    expect(screen.queryByText(/crédito aplicado/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/cobertura externa/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/efectivo sin aplicar/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/caja real/i)).not.toBeInTheDocument();
+  });
+
+  it('does not duplicate the cash line when out_of_pocket equals total_due', () => {
+    const cardWithEqualCash: CardMonthlySummary = {
+      ...mockByCard[0],
+      out_of_pocket: '124500',
+    };
+
+    render(
+      <CardBreakdownSection byCard={[cardWithEqualCash]} cardsMap={mockCardsMap} />,
+    );
+
+    expect(screen.queryByText(/caja real/i)).not.toBeInTheDocument();
+  });
 });

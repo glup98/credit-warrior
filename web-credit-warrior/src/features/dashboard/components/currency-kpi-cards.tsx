@@ -1,38 +1,40 @@
 import * as React from 'react';
 import { CurrencyBadge } from '@/components/shared/currency-badge';
-import { formatCurrency, toCents } from '@/lib/formatters';
+import { formatSignedCurrency, toCents, toSignedCents } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type { ActiveInstallmentItem, CurrencyEnum } from '@/types/api.types';
 
 export interface CurrencyKpiCardsProps {
   totalsByCurrency: Record<string, string>;
+  outOfPocketByCurrency?: Record<string, string>;
   activeInstallments: ActiveInstallmentItem[];
   className?: string;
 }
 
 interface SingleKpiCardProps {
   currency: CurrencyEnum;
-  title: string;
-  totalAmount: string;
+  debtAmount: string;
+  cashAmount: string;
   installmentsCount: number;
 }
 
 function SingleKpiCard({
   currency,
-  title,
-  totalAmount,
+  debtAmount,
+  cashAmount,
   installmentsCount,
 }: SingleKpiCardProps) {
   const isClp = currency === 'CLP';
-  const cents = toCents(totalAmount);
-  const isZero = cents === 0;
-
-  const formattedAmount = formatCurrency(totalAmount, currency);
+  const debtCents = toCents(debtAmount);
+  const cashCents = toSignedCents(cashAmount);
+  const isDebtZero = debtCents === 0;
+  const isCashNegative = cashCents < 0;
+  const isCashEqual = cashCents === debtCents;
 
   let statusText = '0 compromisos pendientes';
-  if (installmentsCount === 1 && !isZero) {
+  if (installmentsCount === 1 && !isDebtZero) {
     statusText = '1 cuota activa';
-  } else if (installmentsCount > 1 && !isZero) {
+  } else if (installmentsCount > 1 && !isDebtZero) {
     statusText = `${installmentsCount} cuotas activas`;
   }
 
@@ -40,15 +42,15 @@ function SingleKpiCard({
     <div
       data-currency={currency}
       className={cn(
-        'relative flex flex-col justify-between p-4 sm:p-5 rounded-xl bg-surface border border-border-subtle shadow-xs transition-all duration-200',
+        'relative flex flex-col justify-between rounded-xl border border-border-subtle bg-surface p-4 shadow-xs transition-all duration-200 sm:p-5',
         isClp
           ? 'border-l-4 border-l-accent-clp hover:border-r-accent-clp/20 hover:border-y-accent-clp/20'
           : 'border-l-4 border-l-accent-usd hover:border-r-accent-usd/20 hover:border-y-accent-usd/20',
       )}
     >
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <span className="text-xs sm:text-sm font-medium text-text-muted">
-          {title}
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-text-muted sm:text-sm">
+          Deuda de tarjeta {currency}
         </span>
         <CurrencyBadge currency={currency} />
       </div>
@@ -56,17 +58,17 @@ function SingleKpiCard({
       <div className="flex flex-col gap-1.5">
         <span
           className={cn(
-            'text-2xl sm:text-3xl font-mono tabular-nums tracking-tight font-bold',
-            isZero ? 'text-text-muted font-normal' : 'text-text-primary',
+            'font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl',
+            isDebtZero ? 'font-normal text-text-muted' : 'text-text-primary',
           )}
         >
-          {formattedAmount}
+          {formatSignedCurrency(debtAmount, currency)}
         </span>
 
         <p
           className={cn(
             'text-xs font-medium',
-            isZero
+            isDebtZero
               ? 'text-text-muted/80'
               : isClp
                 ? 'text-accent-clp/90'
@@ -76,21 +78,47 @@ function SingleKpiCard({
           {statusText}
         </p>
       </div>
+
+      <div className="mt-3 flex items-baseline justify-between gap-2 border-t border-border-subtle/40 pt-2">
+        <span className="text-[11px] text-text-muted">Caja real</span>
+        <span
+          className={cn(
+            'font-mono text-sm font-semibold tabular-nums',
+            isCashNegative ? 'text-accent-warning' : 'text-text-primary',
+          )}
+        >
+          {formatSignedCurrency(cashAmount, currency)}
+        </span>
+      </div>
+
+      {isCashNegative && (
+        <p className="mt-1 text-[10px] text-accent-warning">Saldo a favor</p>
+      )}
+      {isCashEqual && (
+        <p className="mt-1 text-[10px] text-text-muted/80">
+          Sin devoluciones externas aplicadas
+        </p>
+      )}
     </div>
   );
 }
 
 /**
- * Tarjetas de resumen financiero clave (KPIs) multimoneda para el período seleccionado.
- * Muestra el total a pagar y el volumen de cuotas activas para CLP y USD.
+ * Two independent KPI books per currency: card debt (`total_due`) and real cash
+ * (`out_of_pocket`). An EXTERNAL refund lowers cash without lowering debt, so they
+ * must never be merged into a single figure.
  */
 export function CurrencyKpiCards({
   totalsByCurrency,
+  outOfPocketByCurrency,
   activeInstallments,
   className,
 }: CurrencyKpiCardsProps) {
   const clpTotal = totalsByCurrency?.CLP ?? '0';
   const usdTotal = totalsByCurrency?.USD ?? '0.00';
+
+  const clpCash = outOfPocketByCurrency?.CLP ?? clpTotal;
+  const usdCash = outOfPocketByCurrency?.USD ?? usdTotal;
 
   const clpCount = (activeInstallments ?? []).filter(
     (item) => item.currency === 'CLP',
@@ -103,21 +131,21 @@ export function CurrencyKpiCards({
   return (
     <div
       className={cn(
-        'grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4',
+        'grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4',
         className,
       )}
     >
       <SingleKpiCard
         currency="CLP"
-        title="Total a pagar CLP"
-        totalAmount={clpTotal}
+        debtAmount={clpTotal}
+        cashAmount={clpCash}
         installmentsCount={clpCount}
       />
 
       <SingleKpiCard
         currency="USD"
-        title="Total a pagar USD"
-        totalAmount={usdTotal}
+        debtAmount={usdTotal}
+        cashAmount={usdCash}
         installmentsCount={usdCount}
       />
     </div>

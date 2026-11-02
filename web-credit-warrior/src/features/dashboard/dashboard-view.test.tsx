@@ -265,7 +265,7 @@ describe('DashboardView Coordinator Component', () => {
     expect(screen.getByText(/noviembre 2026/i)).toBeInTheDocument();
 
     // 2. KPIs
-    expect(screen.getByText(/total a pagar clp/i)).toBeInTheDocument();
+    expect(screen.getByText(/deuda de tarjeta clp/i)).toBeInTheDocument();
     expect(screen.getAllByText('$150.000').length).toBeGreaterThanOrEqual(1);
 
     // 3. Person breakdown
@@ -326,5 +326,40 @@ describe('DashboardView Coordinator Component', () => {
 
     // Debe abrir el QuickExpenseDrawer
     expect(screen.getByTestId('quick-expense-status')).toHaveTextContent('open');
+  });
+
+  it('does not show the empty state when only refunds exist in the period', () => {
+    const refundOnlySummary: DashboardSummaryResponse = {
+      period: '2026-11',
+      totals_by_currency: { CLP: '0', USD: '0.00' },
+      by_card: [],
+      by_person: [],
+      active_installments: [],
+      refund_items: [
+        {
+          refund_id: 'refund-1',
+          card_id: 'card-1',
+          card_name: 'Santander Platinum',
+          expense_id: null,
+          description: 'Bonificación del emisor',
+          amount: '-5000',
+          destination: 'CARD',
+          refund_date: '2026-11-01',
+          notes: null,
+        },
+      ],
+    };
+
+    vi.mocked(useSearchParams).mockReturnValue(mockParams('period=2026-11'));
+    vi.mocked(useDashboardSummary).mockReturnValue({
+      data: refundOnlySummary,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useDashboardSummary>);
+
+    renderDashboardView();
+
+    expect(screen.queryByText(/sin cobros en este período/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/devoluciones del período/i)).toBeInTheDocument();
   });
 });

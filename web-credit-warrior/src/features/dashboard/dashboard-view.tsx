@@ -20,6 +20,7 @@ import { CurrencyKpiCards } from './components/currency-kpi-cards';
 import { PersonBreakdownSection } from './components/person-breakdown-section';
 import { CardBreakdownSection } from './components/card-breakdown-section';
 import { ActiveInstallmentsSection } from './components/active-installments-section';
+import { RefundItemsSection } from './components/refund-items-section';
 import { ProjectionChart } from './components/projection-chart';
 
 export interface DashboardViewProps {
@@ -126,10 +127,12 @@ export function DashboardView({ className }: DashboardViewProps) {
   const clpTotal = summary.totals_by_currency?.CLP ?? '0';
   const usdTotal = summary.totals_by_currency?.USD ?? '0.00';
   const installmentsCount = summary.active_installments?.length ?? 0;
+  const refundItemsCount = summary.refund_items?.length ?? 0;
   const hasNoDebt =
     toCents(clpTotal) === 0 &&
     toCents(usdTotal) === 0 &&
-    installmentsCount === 0;
+    installmentsCount === 0 &&
+    refundItemsCount === 0;
 
   return (
     <div className={cn('flex flex-col gap-5 sm:gap-6 w-full max-w-6xl mx-auto', className)}>
@@ -143,6 +146,7 @@ export function DashboardView({ className }: DashboardViewProps) {
       {/* Tarjetas de Resumen KPI (CLP y USD) */}
       <CurrencyKpiCards
         totalsByCurrency={summary.totals_by_currency}
+        outOfPocketByCurrency={summary.out_of_pocket_by_currency}
         activeInstallments={summary.active_installments}
       />
 
@@ -190,6 +194,12 @@ export function DashboardView({ className }: DashboardViewProps) {
             cardsMap={cardsMap}
             personsMap={personsMap}
             currentPeriod={activePeriod}
+          />
+
+          {/* Devoluciones vigentes en el período */}
+          <RefundItemsSection
+            refundItems={summary.refund_items ?? []}
+            cardsMap={cardsMap}
           />
         </>
       )}

@@ -239,4 +239,67 @@ describe('ProjectionChart Component', () => {
       screen.getByText(/no hay datos de proyección disponibles/i),
     ).toBeInTheDocument();
   });
+
+  it('renders a caja real legend when real cash differs from card debt', () => {
+    const projectionWithRefunds: DashboardProjectionResponse = {
+      ...mockProjection,
+      periods: mockProjection.periods.map((period, index) => ({
+        ...period,
+        out_of_pocket_by_currency:
+          index === 0
+            ? { CLP: '120000', USD: '45.50' }
+            : period.totals_by_currency,
+      })),
+    };
+
+    render(
+      <ProjectionChart
+        projection={projectionWithRefunds}
+        personsMap={mockPersonsMap}
+        defaultCurrency="CLP"
+      />,
+    );
+
+    expect(screen.getByText(/caja real/i)).toBeInTheDocument();
+  });
+
+  it('hides the caja real legend when debt equals cash or the field is missing', () => {
+    render(
+      <ProjectionChart
+        projection={mockProjection}
+        personsMap={mockPersonsMap}
+        defaultCurrency="CLP"
+      />,
+    );
+
+    expect(screen.queryByText(/caja real/i)).not.toBeInTheDocument();
+  });
+
+  it('evaluates the cash difference per selected currency', async () => {
+    const user = userEvent.setup();
+    const projectionWithRefunds: DashboardProjectionResponse = {
+      ...mockProjection,
+      periods: mockProjection.periods.map((period, index) => ({
+        ...period,
+        out_of_pocket_by_currency:
+          index === 0
+            ? { CLP: '120000', USD: '45.50' }
+            : period.totals_by_currency,
+      })),
+    };
+
+    render(
+      <ProjectionChart
+        projection={projectionWithRefunds}
+        personsMap={mockPersonsMap}
+        defaultCurrency="CLP"
+      />,
+    );
+
+    expect(screen.getByText(/caja real/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'USD' }));
+
+    expect(screen.queryByText(/caja real/i)).not.toBeInTheDocument();
+  });
 });

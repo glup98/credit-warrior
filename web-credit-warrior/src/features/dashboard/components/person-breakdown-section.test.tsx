@@ -158,4 +158,61 @@ describe('PersonBreakdownSection Component', () => {
     expect(screen.getByText('$100.000')).toBeInTheDocument();
     expect(screen.queryByText('US$0.00')).not.toBeInTheDocument();
   });
+
+  it('shows real cash as the primary amount and debt minus refunds as the detail', () => {
+    render(
+      <PersonBreakdownSection
+        byPerson={[
+          {
+            person_id: 'p-1',
+            person_name: 'Glup',
+            totals_by_currency: { CLP: '75000' },
+            out_of_pocket_by_currency: { CLP: '60000' },
+            refunds_by_currency: { CLP: '-15000' },
+          },
+        ]}
+        personsMap={mockPersonsMap}
+      />,
+    );
+
+    // El monto grande es la caja real, no la deuda de la tarjeta
+    expect(screen.getByText('$60.000')).toBeInTheDocument();
+
+    // Detalle: deuda de tarjeta y devoluciones registradas
+    expect(screen.getByText('Deuda de tarjeta')).toBeInTheDocument();
+    expect(screen.getByText('$75.000')).toBeInTheDocument();
+    expect(screen.getByText('Devoluciones registradas')).toBeInTheDocument();
+    expect(screen.getByText('-$15.000')).toBeInTheDocument();
+  });
+
+  it('renders a negative net debt as saldo a favor', () => {
+    render(
+      <PersonBreakdownSection
+        byPerson={[
+          {
+            person_id: 'p-1',
+            person_name: 'Glup',
+            totals_by_currency: { CLP: '-5000' },
+            out_of_pocket_by_currency: { CLP: '-5000' },
+          },
+        ]}
+        personsMap={mockPersonsMap}
+      />,
+    );
+
+    expect(screen.getByText('-$5.000')).toBeInTheDocument();
+    expect(screen.getByText(/saldo a favor/i)).toBeInTheDocument();
+  });
+
+  it('does not render secondary lines when refund fields are absent', () => {
+    render(
+      <PersonBreakdownSection
+        byPerson={mockByPerson}
+        personsMap={mockPersonsMap}
+      />,
+    );
+
+    expect(screen.queryByText(/caja real/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/devoluciones registradas/i)).not.toBeInTheDocument();
+  });
 });

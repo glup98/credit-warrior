@@ -15,9 +15,7 @@ const mockActiveInstallments: ActiveInstallmentItem[] = [
     installments_count: 3,
     installment_label: '1/3',
     installment_amount: '50000',
-    person_shares: [
-      { person_id: 'p-1', person_name: 'Glup', amount: '50000' },
-    ],
+    person_shares: [{ person_id: 'p-1', person_name: 'Glup', amount: '50000' }],
   },
   {
     expense_id: 'exp-2',
@@ -30,9 +28,7 @@ const mockActiveInstallments: ActiveInstallmentItem[] = [
     installments_count: 1,
     installment_label: '1/1',
     installment_amount: '100000',
-    person_shares: [
-      { person_id: 'p-1', person_name: 'Glup', amount: '100000' },
-    ],
+    person_shares: [{ person_id: 'p-1', person_name: 'Glup', amount: '100000' }],
   },
   {
     expense_id: 'exp-3',
@@ -45,41 +41,45 @@ const mockActiveInstallments: ActiveInstallmentItem[] = [
     installments_count: 6,
     installment_label: '2/6',
     installment_amount: '45.50',
-    person_shares: [
-      { person_id: 'p-1', person_name: 'Glup', amount: '45.50' },
-    ],
+    person_shares: [{ person_id: 'p-1', person_name: 'Glup', amount: '45.50' }],
   },
 ];
 
 describe('CurrencyKpiCards Component', () => {
-  it('renders both CLP and USD summary cards with concept titles', () => {
+  it('renders both CLP and USD cards as card-debt KPIs', () => {
     render(
       <CurrencyKpiCards
         totalsByCurrency={{ CLP: '150000', USD: '45.50' }}
+        outOfPocketByCurrency={{ CLP: '120000', USD: '45.50' }}
         activeInstallments={mockActiveInstallments}
       />,
     );
 
-    expect(screen.getByText(/total a pagar clp/i)).toBeInTheDocument();
-    expect(screen.getByText(/total a pagar usd/i)).toBeInTheDocument();
+    expect(screen.getByText(/deuda de tarjeta clp/i)).toBeInTheDocument();
+    expect(screen.getByText(/deuda de tarjeta usd/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/caja real/i)).toHaveLength(2);
   });
 
-  it('formats monetary amounts in tabular figures for each currency', () => {
+  it('formats debt and real cash separately per currency', () => {
     render(
       <CurrencyKpiCards
         totalsByCurrency={{ CLP: '150000', USD: '45.50' }}
+        outOfPocketByCurrency={{ CLP: '120000', USD: '45.50' }}
         activeInstallments={mockActiveInstallments}
       />,
     );
 
     expect(screen.getByText('$150.000')).toBeInTheDocument();
-    expect(screen.getByText('US$45.50')).toBeInTheDocument();
+    expect(screen.getByText('$120.000')).toBeInTheDocument();
+    expect(screen.getAllByText('US$45.50')).toHaveLength(2);
+    expect(screen.getByText(/sin devoluciones externas aplicadas/i)).toBeInTheDocument();
   });
 
   it('derives active installments count accurately per currency', () => {
     render(
       <CurrencyKpiCards
         totalsByCurrency={{ CLP: '150000', USD: '45.50' }}
+        outOfPocketByCurrency={{ CLP: '150000', USD: '45.50' }}
         activeInstallments={mockActiveInstallments}
       />,
     );
@@ -88,16 +88,53 @@ describe('CurrencyKpiCards Component', () => {
     expect(screen.getByText(/1 cuota activa/i)).toBeInTheDocument();
   });
 
-  it('renders neutral state and "0 compromisos pendientes" when total is 0 or zero installments', () => {
+  it('marks both currencies as having no external refunds when debt equals cash', () => {
     render(
       <CurrencyKpiCards
-        totalsByCurrency={{ CLP: '0', USD: '0.00' }}
+        totalsByCurrency={{ CLP: '150000', USD: '45.50' }}
+        outOfPocketByCurrency={{ CLP: '150000', USD: '45.50' }}
+        activeInstallments={mockActiveInstallments}
+      />,
+    );
+
+    expect(screen.getAllByText(/sin devoluciones externas aplicadas/i)).toHaveLength(2);
+  });
+
+  it('shows a negative real cash as saldo a favor without clamping it', () => {
+    render(
+      <CurrencyKpiCards
+        totalsByCurrency={{ CLP: '10000', USD: '0.00' }}
+        outOfPocketByCurrency={{ CLP: '-5000', USD: '0.00' }}
         activeInstallments={[]}
       />,
     );
 
-    expect(screen.getByText('$0')).toBeInTheDocument();
-    expect(screen.getByText('US$0.00')).toBeInTheDocument();
+    expect(screen.getByText('-$5.000')).toBeInTheDocument();
+    expect(screen.getByText(/saldo a favor/i)).toBeInTheDocument();
+  });
+
+  it('falls back to the debt when out_of_pocket is missing', () => {
+    render(
+      <CurrencyKpiCards
+        totalsByCurrency={{ CLP: '150000', USD: '45.50' }}
+        activeInstallments={mockActiveInstallments}
+      />,
+    );
+
+    expect(screen.getAllByText(/sin devoluciones externas aplicadas/i)).toHaveLength(2);
+  });
+
+  it('renders neutral state and "0 compromisos pendientes" when total is 0', () => {
+    render(
+      <CurrencyKpiCards
+        totalsByCurrency={{ CLP: '0', USD: '0.00' }}
+        outOfPocketByCurrency={{ CLP: '0', USD: '0.00' }}
+        activeInstallments={[]}
+      />,
+    );
+
+    expect(screen.getAllByText('$0')).toHaveLength(2);
+    expect(screen.getAllByText('US$0.00')).toHaveLength(2);
 
     const pendingLabels = screen.getAllByText(/0 compromisos pendientes/i);
     expect(pendingLabels).toHaveLength(2);
@@ -106,8 +143,8 @@ describe('CurrencyKpiCards Component', () => {
   it('handles empty or missing totals gracefully', () => {
     render(<CurrencyKpiCards totalsByCurrency={{}} activeInstallments={[]} />);
 
-    expect(screen.getByText('$0')).toBeInTheDocument();
-    expect(screen.getByText('US$0.00')).toBeInTheDocument();
+    expect(screen.getAllByText('$0')).toHaveLength(2);
+    expect(screen.getAllByText('US$0.00')).toHaveLength(2);
 
     const pendingLabels = screen.getAllByText(/0 compromisos pendientes/i);
     expect(pendingLabels).toHaveLength(2);
@@ -117,6 +154,7 @@ describe('CurrencyKpiCards Component', () => {
     const { container } = render(
       <CurrencyKpiCards
         totalsByCurrency={{ CLP: '150000', USD: '45.50' }}
+        outOfPocketByCurrency={{ CLP: '150000', USD: '45.50' }}
         activeInstallments={mockActiveInstallments}
       />,
     );
