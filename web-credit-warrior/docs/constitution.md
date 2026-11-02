@@ -276,6 +276,10 @@ El backend utiliza **Pydantic V2 con `extra="forbid"` (`additionalProperties: fa
    - Si `split_type === "EQUAL"`, el transformador de Zod omite o envía `null` en `percentage` y `fixed_amount`, evitando que residuos de inputs previos contaminen el payload.
    - Si `split_type === "PERCENTAGE"`, valida mediante `.superRefine()` que la suma exacta (multiplicando por 100 en enteros para validar sin error flotante) de todos los `percentage` sea `100.00` (`10000` centésimas).
    - Si `split_type === "FIXED_AMOUNT"`, valida mediante `.superRefine()` que la suma de todos los `fixed_amount` coincida exactamente con `total_amount`.
+4. **Aritmética permitida en el cliente (lista cerrada)**:
+   - **Validación del formulario de gasto**: suma exacta de `percentage` (`100.00`) y de `fixed_amount` (`total_amount`), en unidades enteras con `toCents()`.
+   - **Agregado informativo del formulario de devoluciones**: suma de los `amount` ya devueltos de una compra y restante (`total_amount - devuelto`), en unidades enteras con `toCents()`. Es un dato derivado de apoyo visual: no bloquea el envío, no decide validez y nunca reemplaza la validación del servidor, que rechaza con `422` cuando la suma excede `total_amount`.
+   - Cualquier otra aritmética financiera (cuotas, fechas de corte/vencimiento, prorrateos, coberturas `EXTERNAL`, `net_card_due`, `net_out_of_pocket`, `credit_balance_carried`, `unapplied_refund_balance`) es competencia exclusiva del backend y se renderiza sin recalcular.
 
 ### 5.2 Esquemas Zod de Referencia (`src/schemas/expense.schema.ts`)
 

@@ -997,6 +997,294 @@
         }
       }
     },
+    "/api/v1/refunds": {
+      "get": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "List Refunds",
+        "operationId": "list_refunds_api_v1_refunds_get",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Card Id"
+            }
+          },
+          {
+            "name": "expense_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expense Id"
+            }
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RefundDestinationEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RefundResponse"
+                  },
+                  "title": "Response List Refunds Api V1 Refunds Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Create Refund",
+        "operationId": "create_refund_api_v1_refunds_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refunds/{refund_id}": {
+      "get": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Get Refund",
+        "operationId": "get_refund_api_v1_refunds__refund_id__get",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Refund Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Update Refund",
+        "operationId": "update_refund_api_v1_refunds__refund_id__patch",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Refund Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "refunds"
+        ],
+        "summary": "Delete Refund",
+        "operationId": "delete_refund_api_v1_refunds__refund_id__delete",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Refund Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dashboard/summary": {
       "get": {
         "tags": [
@@ -1177,14 +1465,28 @@
           },
           "installment_amount": {
             "type": "string",
-            "title": "Installment Amount"
+            "title": "Installment Amount",
+            "description": "Gross installment amount charged by the card."
+          },
+          "external_refund_applied": {
+            "type": "string",
+            "title": "External Refund Applied",
+            "description": "Negative or zero. EXTERNAL refund coverage applied to this installment in the period.",
+            "default": "0"
+          },
+          "net_amount": {
+            "type": "string",
+            "title": "Net Amount",
+            "description": "Installment cash after external coverage: installment_amount + external_refund_applied.",
+            "default": "0"
           },
           "person_shares": {
             "items": {
               "$ref": "#/components/schemas/ActiveInstallmentShare"
             },
             "type": "array",
-            "title": "Person Shares"
+            "title": "Person Shares",
+            "description": "Gross person shares; net amounts are exposed in by_person."
           }
         },
         "type": "object",
@@ -1216,7 +1518,8 @@
           },
           "amount": {
             "type": "string",
-            "title": "Amount"
+            "title": "Amount",
+            "description": "Gross share of this installment for the person; refunds are not applied here."
           }
         },
         "type": "object",
@@ -1369,16 +1672,55 @@
           "purchases_total": {
             "type": "string",
             "title": "Purchases Total",
+            "description": "Gross purchases charged by this card in the period.",
             "default": "0"
           },
           "maintenance_fee": {
             "type": "string",
             "title": "Maintenance Fee",
+            "description": "Gross maintenance fee. It is calculated on gross purchases and is never reduced by refunds.",
+            "default": "0"
+          },
+          "card_refunds_generated": {
+            "type": "string",
+            "title": "Card Refunds Generated",
+            "description": "Negative or zero. CARD credits whose effective payment period is this period, including credits that exceed the period's charges.",
+            "default": "0"
+          },
+          "card_refunds_applied": {
+            "type": "string",
+            "title": "Card Refunds Applied",
+            "description": "Negative or zero. CARD credit actually applied against this period's gross due (purchases_total + maintenance_fee).",
+            "default": "0"
+          },
+          "credit_balance_carried": {
+            "type": "string",
+            "title": "Credit Balance Carried",
+            "description": "Positive or zero. Remaining CARD credit balance after this period; it is carried forward to the next periods.",
+            "default": "0"
+          },
+          "external_refunds_applied": {
+            "type": "string",
+            "title": "External Refunds Applied",
+            "description": "Negative or zero. EXTERNAL refund coverage applied to this period's installments. It does not reduce card debt.",
+            "default": "0"
+          },
+          "unapplied_refund_balance": {
+            "type": "string",
+            "title": "Unapplied Refund Balance",
+            "description": "Positive or zero. EXTERNAL cash refunded but not yet applied to any installment as of the close of this period.",
             "default": "0"
           },
           "total_due": {
             "type": "string",
-            "title": "Total Due"
+            "title": "Total Due",
+            "description": "Card debt for the period: purchases_total + maintenance_fee + card_refunds_applied (card_refunds_applied is negative)."
+          },
+          "out_of_pocket": {
+            "type": "string",
+            "title": "Out Of Pocket",
+            "description": "Real cash outlay for the period: total_due + external_refunds_applied (external_refunds_applied is negative).",
+            "default": "0"
           },
           "by_person": {
             "items": {
@@ -1414,16 +1756,43 @@
           "purchases_amount": {
             "type": "string",
             "title": "Purchases Amount",
+            "description": "Gross installment amount assigned to this person.",
             "default": "0"
           },
           "fee_share": {
             "type": "string",
             "title": "Fee Share",
+            "description": "Maintenance fee share for this person; never reduced by refunds.",
             "default": "0"
           },
           "amount_due": {
             "type": "string",
-            "title": "Amount Due"
+            "title": "Amount Due",
+            "description": "Gross amount due before refunds: purchases_amount + fee_share. It stays gross even when refunds exist."
+          },
+          "card_refund_share": {
+            "type": "string",
+            "title": "Card Refund Share",
+            "description": "Negative or zero. Portion of CARD credits applied against this person, distributed with the original expense splits when linked, or proportionally to amount_due for standalone CARD refunds.",
+            "default": "0"
+          },
+          "external_refund_share": {
+            "type": "string",
+            "title": "External Refund Share",
+            "description": "Negative or zero. Portion of EXTERNAL refund coverage assigned to this person using the original expense splits.",
+            "default": "0"
+          },
+          "net_card_due": {
+            "type": "string",
+            "title": "Net Card Due",
+            "description": "Card debt after CARD credits: amount_due + card_refund_share. It can be negative, meaning a credit in favor of this person.",
+            "default": "0"
+          },
+          "net_out_of_pocket": {
+            "type": "string",
+            "title": "Net Out Of Pocket",
+            "description": "Real cash outlay for this person: net_card_due + external_refund_share.",
+            "default": "0"
           }
         },
         "type": "object",
@@ -1614,18 +1983,21 @@
         "properties": {
           "start_period": {
             "type": "string",
-            "title": "Start Period"
+            "title": "Start Period",
+            "description": "First projected period in YYYY-MM format."
           },
           "months": {
             "type": "integer",
-            "title": "Months"
+            "title": "Months",
+            "description": "Number of projected periods."
           },
           "periods": {
             "items": {
               "$ref": "#/components/schemas/DashboardSummaryResponse"
             },
             "type": "array",
-            "title": "Periods"
+            "title": "Periods",
+            "description": "Consecutive monthly summaries. CARD credit and unapplied EXTERNAL cash balances carry forward between periods."
           }
         },
         "type": "object",
@@ -1640,7 +2012,8 @@
         "properties": {
           "period": {
             "type": "string",
-            "title": "Period"
+            "title": "Period",
+            "description": "Payment period in YYYY-MM format."
           },
           "totals_by_currency": {
             "additionalProperties": {
@@ -1650,7 +2023,19 @@
               "$ref": "#/components/schemas/CurrencyEnum"
             },
             "type": "object",
-            "title": "Totals By Currency"
+            "title": "Totals By Currency",
+            "description": "Net card debt per currency: sum of by_card.total_due. When no refunds exist it keeps the previous meaning."
+          },
+          "out_of_pocket_by_currency": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CurrencyEnum"
+            },
+            "type": "object",
+            "title": "Out Of Pocket By Currency",
+            "description": "Real cash outlay per currency: sum of by_card.out_of_pocket."
           },
           "by_card": {
             "items": {
@@ -1672,6 +2057,14 @@
             },
             "type": "array",
             "title": "Active Installments"
+          },
+          "refund_items": {
+            "items": {
+              "$ref": "#/components/schemas/RefundItem"
+            },
+            "type": "array",
+            "title": "Refund Items",
+            "description": "Refunds effective in the period, with negative amounts. CARD refunds appear in their effective payment period; EXTERNAL refunds appear in the calendar month of refund_date."
           }
         },
         "type": "object",
@@ -2139,14 +2532,28 @@
           },
           "installment_amount": {
             "type": "string",
-            "title": "Installment Amount"
+            "title": "Installment Amount",
+            "description": "Gross installment amount charged by the card."
+          },
+          "external_refund_applied": {
+            "type": "string",
+            "title": "External Refund Applied",
+            "description": "Negative or zero. EXTERNAL refund coverage applied to this installment. CARD credits are card-level and are not attributed to purchase installments.",
+            "default": "0"
+          },
+          "net_amount": {
+            "type": "string",
+            "title": "Net Amount",
+            "description": "Installment cash after external coverage: installment_amount + external_refund_applied.",
+            "default": "0"
           },
           "person_shares": {
             "items": {
               "$ref": "#/components/schemas/PersonShareScheduleItem"
             },
             "type": "array",
-            "title": "Person Shares"
+            "title": "Person Shares",
+            "description": "Gross person shares; refunds are not applied here."
           }
         },
         "type": "object",
@@ -2215,7 +2622,30 @@
               "$ref": "#/components/schemas/CurrencyEnum"
             },
             "type": "object",
-            "title": "Totals By Currency"
+            "title": "Totals By Currency",
+            "description": "Net card debt per currency after CARD credits (sum of net_card_due). Identical to the previous behavior when no refunds exist."
+          },
+          "out_of_pocket_by_currency": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CurrencyEnum"
+            },
+            "type": "object",
+            "title": "Out Of Pocket By Currency",
+            "description": "Real cash outlay per currency (sum of net_out_of_pocket)."
+          },
+          "refunds_by_currency": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CurrencyEnum"
+            },
+            "type": "object",
+            "title": "Refunds By Currency",
+            "description": "Negative or zero. Sum of card_refund_share + external_refund_share per currency."
           }
         },
         "type": "object",
@@ -2342,6 +2772,357 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PersonUpdate"
+      },
+      "RefundCreate": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id",
+            "description": "Card that receives the credit (CARD) or the external cash (EXTERNAL)."
+          },
+          "expense_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Id",
+            "description": "Optional original expense. When present it must belong to card_id, refund_date must be >= expense.purchase_date, and the sum of refunds for that expense cannot exceed expense.total_amount."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount",
+            "description": "Positive amount in the card currency. The backend normalizes it to the currency quantum (CLP -> whole units, USD -> cents) with ROUND_HALF_UP."
+          },
+          "refund_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Refund Date",
+            "description": "Refund date in YYYY-MM-DD format."
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RefundDestinationEnum",
+            "description": "CARD: credit note that reduces card debt and carries any surplus forward. EXTERNAL: cash received outside the card; it covers the linked expense installments without reducing card debt."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "Optional free-form notes, maximum 2000 characters."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "card_id",
+          "amount",
+          "refund_date",
+          "destination"
+        ],
+        "title": "RefundCreate",
+        "example": {
+          "amount": "10000",
+          "card_id": "8f14e45f-ceea-467a-9a18-4b78c2d81e11",
+          "destination": "EXTERNAL",
+          "expense_id": "9a8b7c6d-1234-5678-9abc-def012345678",
+          "notes": "Product did not arrive",
+          "refund_date": "2026-11-05"
+        }
+      },
+      "RefundDestinationEnum": {
+        "type": "string",
+        "enum": [
+          "CARD",
+          "EXTERNAL"
+        ],
+        "title": "RefundDestinationEnum",
+        "description": "Destination of a refund: card credit note or external bank account."
+      },
+      "RefundItem": {
+        "properties": {
+          "refund_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Refund Id"
+          },
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id"
+          },
+          "card_name": {
+            "type": "string",
+            "title": "Card Name"
+          },
+          "expense_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Id",
+            "description": "Original expense when linked; null for card-level refunds."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "Expense description when linked; notes or 'Refund' otherwise."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Negative refund amount for direct sum in the UI. The full refund appears here, not only the applied portion."
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RefundDestinationEnum",
+            "description": "CARD: listed in the refund's effective payment period. EXTERNAL: listed in the calendar month of refund_date."
+          },
+          "refund_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Refund Date",
+            "description": "Refund date."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "Optional notes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "refund_id",
+          "card_id",
+          "card_name",
+          "expense_id",
+          "description",
+          "amount",
+          "destination",
+          "refund_date",
+          "notes"
+        ],
+        "title": "RefundItem",
+        "example": {
+          "amount": "-10000",
+          "card_id": "8f14e45f-ceea-467a-9a18-4b78c2d81e11",
+          "card_name": "Visa Santander",
+          "description": "MercadoLibre order",
+          "destination": "CARD",
+          "expense_id": "9a8b7c6d-1234-5678-9abc-def012345678",
+          "notes": "Partial refund",
+          "refund_date": "2026-10-20",
+          "refund_id": "44444444-4444-4444-4444-444444444444"
+        }
+      },
+      "RefundResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id",
+            "description": "Card associated with the refund."
+          },
+          "expense_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Id",
+            "description": "Original expense when the refund is linked; null for card-level refunds."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Refund amount, always positive and normalized to the card currency quantum. The negative sign is only used by dashboard presentation fields."
+          },
+          "refund_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Refund Date",
+            "description": "Refund date."
+          },
+          "destination": {
+            "$ref": "#/components/schemas/RefundDestinationEnum",
+            "description": "CARD or EXTERNAL."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "Optional notes."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "card_id",
+          "expense_id",
+          "amount",
+          "refund_date",
+          "destination",
+          "notes",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RefundResponse",
+        "example": {
+          "amount": "10000",
+          "card_id": "8f14e45f-ceea-467a-9a18-4b78c2d81e11",
+          "created_at": "2026-11-05T10:00:00Z",
+          "destination": "EXTERNAL",
+          "expense_id": "9a8b7c6d-1234-5678-9abc-def012345678",
+          "id": "44444444-4444-4444-4444-444444444444",
+          "notes": "Product did not arrive",
+          "refund_date": "2026-11-05",
+          "updated_at": "2026-11-05T10:00:00Z"
+        }
+      },
+      "RefundUpdate": {
+        "properties": {
+          "card_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Id",
+            "description": "New card. If it changes currency, the amount is re-normalized."
+          },
+          "expense_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Id",
+            "description": "New optional expense link. Send null to unlink the refund."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "New positive amount; normalized to the card currency quantum."
+          },
+          "refund_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Date",
+            "description": "New refund date."
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundDestinationEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New destination (CARD or EXTERNAL)."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "New notes, maximum 2000 characters. Send null to clear them."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RefundUpdate",
+        "example": {
+          "amount": "7500",
+          "notes": "Partial refund"
+        }
       },
       "SplitTypeEnum": {
         "type": "string",

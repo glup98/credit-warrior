@@ -41,7 +41,10 @@ El incumplimiento de cualquiera de estas reglas invalida una entrega y debe ser 
 2. **Montos Monetarios y Porcentajes Estrictamente como `string`**:
    - Para evitar errores de coma flotante IEEE 754 en JavaScript, todos los campos monetarios y porcentuales (`total_amount`, `installment_amount`, `amount_due`, `total_due`, `percentage`, `fixed_amount`, `amount` y valores de `totals_by_currency`) se almacenan, validan, envían y reciben **exclusivamente como `string`** (`"100000"` para `CLP`, `"33.34"` para `USD`).
    - El formateo con `Intl.NumberFormat` y tipografía `JetBrains Mono` (`tabular-nums`) se aplica únicamente en el momento del renderizado visual (`src/lib/formatters.ts`).
-   - La única validación aritmética permitida en el cliente es la verificación en el formulario de gasto de que la suma de `percentage` sea exactamente `"100.00"` y la suma de `fixed_amount` iguale a `total_amount`, operando en unidades enteras (centavos/centésimas) mediante `toCents()` para evitar errores de punto flotante.
+   - Solo existen dos excepciones aritméticas autorizadas en el cliente, ambas operando en unidades enteras mediante `toCents()`:
+     1. **Formulario de gasto:** verificar que la suma de `percentage` sea exactamente `"100.00"` y que la suma de `fixed_amount` iguale a `total_amount`.
+     2. **Formulario de devolución (informativa):** agregar los montos ya devueltos de una compra y calcular el restante (`total_amount - devuelto`) para mostrarlo como dato derivado de apoyo. Este valor nunca condiciona el envío ni decide validez: el backend valida el tope y su respuesta es la que manda.
+   - Cualquier otro cálculo financiero en el cliente queda prohibido: cuotas, fechas de corte/vencimiento, prorrateos, coberturas de devolución, `net_card_due`, `net_out_of_pocket`, `credit_balance_carried` y `unapplied_refund_balance` se renderizan tal como los entrega la API.
 3. **Esquemas Zod `.strict()` y Reglas de `splits` (`422 Unprocessable Entity`)**:
    - Todo esquema Zod de request (`CardCreate`, `CardUpdate`, `PersonCreate`, `PersonUpdate`, `ExpenseCreate`, `ExpenseUpdate`, `ExpenseSplitInput`) debe invocar `.strict()`.
    - En `ExpenseCreate` y `ExpenseUpdate`:
