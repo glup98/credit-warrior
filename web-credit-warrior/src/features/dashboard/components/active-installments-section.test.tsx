@@ -138,8 +138,8 @@ describe('ActiveInstallmentsSection Component', () => {
     expect(screen.getByText('Supermercado Líder')).toBeInTheDocument();
     expect(screen.getByText('Servidor Cloud')).toBeInTheDocument();
 
-    expect(screen.getByText('Banco Santander')).toBeInTheDocument();
-    expect(screen.getByText('Bci Visa USD')).toBeInTheDocument();
+    expect(screen.getAllByText('Banco Santander').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Bci Visa USD').length).toBeGreaterThan(0);
 
     expect(screen.getByText('1/3')).toBeInTheDocument();
     expect(screen.getByText('2/6')).toBeInTheDocument();
@@ -184,7 +184,7 @@ describe('ActiveInstallmentsSection Component', () => {
     const glupChips = screen.getAllByText('Glup');
     expect(glupChips.length).toBeGreaterThanOrEqual(1);
 
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getAllByText('Ada Lovelace').length).toBeGreaterThan(0);
     expect(screen.getAllByText('$25.000')).toHaveLength(2);
   });
 
@@ -231,5 +231,164 @@ describe('ActiveInstallmentsSection Component', () => {
     expect(
       screen.getByText(/no se registran compras ni cuotas pendientes para el período seleccionado/i),
     ).toBeInTheDocument();
+  });
+});
+
+function renderSection(
+  activeInstallments: ActiveInstallmentItem[] = mockActiveInstallments,
+) {
+  const queryClient = createTestQueryClient();
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ActiveInstallmentsSection
+        activeInstallments={activeInstallments}
+        cardsMap={mockCardsMap}
+        personsMap={mockPersonsMap}
+        currentPeriod="2026-11"
+      />
+    </QueryClientProvider>,
+  );
+}
+
+describe('ActiveInstallmentsSection filters and sorting', () => {
+  it('filters installments by person and updates the visible count', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    expect(screen.getByText(/2 de 2 cuotas/i)).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText(/filtrar cuotas por persona/i),
+      'p-2',
+    );
+
+    expect(screen.getByText('Supermercado Líder')).toBeInTheDocument();
+    expect(screen.queryByText('Servidor Cloud')).not.toBeInTheDocument();
+    expect(screen.getByText(/1 de 2 cuotas/i)).toBeInTheDocument();
+  });
+
+  it('filters installments by card', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.selectOptions(
+      screen.getByLabelText(/filtrar cuotas por tarjeta/i),
+      'card-2',
+    );
+
+    const items = screen.getAllByTestId('active-installment-item');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent('Servidor Cloud');
+    expect(screen.queryByText('Supermercado Líder')).not.toBeInTheDocument();
+  });
+
+  it('sorts by amount ascending and descending', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    const sortSelect = screen.getByLabelText(/ordenar cuotas/i);
+
+    await user.selectOptions(sortSelect, 'amount-asc');
+    let items = screen.getAllByTestId('active-installment-item');
+    expect(items[0]).toHaveTextContent('Servidor Cloud');
+    expect(items[1]).toHaveTextContent('Supermercado Líder');
+
+    await user.selectOptions(sortSelect, 'amount-desc');
+    items = screen.getAllByTestId('active-installment-item');
+    expect(items[0]).toHaveTextContent('Supermercado Líder');
+    expect(items[1]).toHaveTextContent('Servidor Cloud');
+  });
+
+  it('sorts by purchase date ascending and descending', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    const sortSelect = screen.getByLabelText(/ordenar cuotas/i);
+
+    await user.selectOptions(sortSelect, 'date-asc');
+    let items = screen.getAllByTestId('active-installment-item');
+    expect(items[0]).toHaveTextContent('Servidor Cloud');
+    expect(items[1]).toHaveTextContent('Supermercado Líder');
+
+    await user.selectOptions(sortSelect, 'date-desc');
+    items = screen.getAllByTestId('active-installment-item');
+    expect(items[0]).toHaveTextContent('Supermercado Líder');
+    expect(items[1]).toHaveTextContent('Servidor Cloud');
+  });
+
+  it('shows a filtered empty state and restores the list when resetting filters', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.selectOptions(
+      screen.getByLabelText(/filtrar cuotas por persona/i),
+      'p-2',
+    );
+    await user.selectOptions(
+      screen.getByLabelText(/filtrar cuotas por tarjeta/i),
+      'card-2',
+    );
+
+    expect(
+      screen.getByText(/no hay cuotas con estos filtros/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/0 de 2 cuotas/i)).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /restablecer filtros/i }),
+    );
+
+    expect(screen.getAllByTestId('active-installment-item')).toHaveLength(2);
+    expect(screen.getByText(/2 de 2 cuotas/i)).toBeInTheDocument();
+  });
+
+  it('clears active filters from the filter bar', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.selectOptions(
+      screen.getByLabelText(/filtrar cuotas por persona/i),
+      'p-1',
+    );
+
+    await user.click(screen.getByRole('button', { name: /limpiar filtros/i }));
+
+    expect(screen.getAllByTestId('active-installment-item')).toHaveLength(2);
+    expect(screen.getByLabelText(/filtrar cuotas por persona/i)).toHaveValue('');
+  });
+
+  it('renders the net amount, coverage, gross amount and Cubierta badge when covered', () => {
+    const queryClient = createTestQueryClient();
+    const coveredInstallment: ActiveInstallmentItem = {
+      ...mockActiveInstallments[0],
+      external_refund_applied: '-50000',
+      net_amount: '0',
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ActiveInstallmentsSection
+          activeInstallments={[coveredInstallment]}
+          cardsMap={mockCardsMap}
+          personsMap={mockPersonsMap}
+          currentPeriod="2026-11"
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText('$0')).toBeInTheDocument();
+    expect(screen.getByText(/-\$50\.000 devolución/i)).toBeInTheDocument();
+    expect(screen.getByText(/bruto \$50\.000/i)).toBeInTheDocument();
+    expect(screen.getByText('Cubierta')).toBeInTheDocument();
+    expect(screen.getByText(/reparto bruto/i)).toBeInTheDocument();
+  });
+
+  it('keeps the gross amount and hides coverage labels when there is no refund', () => {
+    renderSection();
+
+    expect(screen.getByText('$50.000')).toBeInTheDocument();
+    expect(screen.queryByText(/devolución/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/reparto bruto/i)).not.toBeInTheDocument();
   });
 });
