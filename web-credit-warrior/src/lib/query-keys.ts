@@ -2,6 +2,7 @@ import type {
   CardFilters,
   PersonFilters,
   ExpenseFilters,
+  RefundFilters,
   DashboardProjectionParams,
 } from '@/types/api.types';
 
@@ -29,6 +30,11 @@ export const queryKeys = {
     list: (filters?: ExpenseFilters) => [...queryKeys.expenses.all, 'list', filters ?? {}] as const,
     detail: (id: string) => [...queryKeys.expenses.all, 'detail', id] as const,
     schedule: (id: string) => [...queryKeys.expenses.all, 'schedule', id] as const,
+  },
+  refunds: {
+    all: ['refunds'] as const,
+    list: (filters?: RefundFilters) => [...queryKeys.refunds.all, 'list', filters ?? {}] as const,
+    detail: (id: string) => [...queryKeys.refunds.all, 'detail', id] as const,
   },
   dashboard: {
     all: ['dashboard'] as const,
