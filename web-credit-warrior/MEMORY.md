@@ -6,10 +6,10 @@ Este archivo mantiene el estado vivo del desarrollo de **Credit Warrior Web**, e
 
 ## 1. Estado Actual del Proyecto
 
-- **Fase Actual**: **Fase 6 — Spec 009 Completada (8/8 tareas) — Gestión de Mantención de Tarjetas: Configuración Base, Sobreescrituras Mensuales y Transparencia en Dashboard**.
-- **Próximo Paso**: Auditoría final y revisión de aceptación con `@reviewer`.
+- **Fase Actual**: **Fase 6 — Spec 010 en curso (9/10 tareas) — Devoluciones: dominio, vista `/refunds`, cronograma de compras y dashboard implementados y probados**.
+- **Próximo Paso**: Completar T10 de `specs/010-refunds/tasks.md` (suite de integración de devoluciones y regresión completa) y la auditoría final con `@reviewer`.
 - **Código de Aplicación (`src/`)**: 
-  - Scaffolding base Next.js 15 App Router, Tailwind CSS v4 Dark Mode, tipos OpenAPI 3.1.0 congelados, esquemas Zod `.strict()`, cliente HTTP `apiClient` (`ApiError`), servicios y hooks TanStack Query v5 para los 23 endpoints de `api-credit-warrior`.
+  - Scaffolding base Next.js 15 App Router, Tailwind CSS v4 Dark Mode, tipos OpenAPI 3.1.0 congelados, esquemas Zod `.strict()`, cliente HTTP `apiClient` (`ApiError`), servicios y hooks TanStack Query v5 para los 28 endpoints del contrato de `api-credit-warrior` (refunds integrados en spec 010 T1–T9).
   - Formateadores inmutables de moneda (`CLP`/`USD`), fechas en español y enmascaramiento estricto `•••• 1234`.
   - Primitivas UI accesibles (Radix UI / shadcn Dark Mode First): `Tabs`, `Dialog`, `Drawer`, `AlertDialog`, `DropdownMenu`, `Switch`, `Textarea`, `Badge`, `Button`, `Card`, `Input`, `Label`.
   - PWA instalable: `src/app/manifest.ts` standalone con tema `#090A0F` y Service Worker con `@serwist/next`.
@@ -41,8 +41,10 @@ Este archivo mantiene el estado vivo del desarrollo de **Credit Warrior Web**, e
     - `src/lib/date-format.ts` con utilidades puras de fecha civil sin constructores `Date` UTC (`isLeapYear`, `getDaysInMonth`, `isValidCivilDate`, `parseIsoToDisplay`, `parseDisplayToIso`, `formatDateMask`, `normalizePastedDate`).
     - `QuickDatePicker` con campo de texto enmascarado `DD/MM/AAAA`, `inputMode="numeric"`, `tabular-nums`, botón accesible de calendario con `showPicker()`, atajos de un toque "Hoy" y "Ayer" locales, y validación estricta de calendario civil al desenfocar (`onBlur`).
     - Integración transparente con `QuickExpenseForm` y React Hook Form emitiendo `purchase_date` en ISO `YYYY-MM-DD` preservando el contrato de la API.
-  - Cobertura de pruebas completa y validada: **75 suites de prueba, 687 pruebas pasadas al 100%**, `npm run typecheck`, `npm run lint` y empaquetado de producción `npm run build` completados con 0 errores y 0 advertencias.
-- **Backend (`api-credit-warrior`)**: Contrato congelado y documentado en `docs/openapi.json` (OpenAPI 3.1.0) y `docs/resume.md`, operando localmente en `http://127.0.0.1:8000`.
+  - Cobertura de pruebas completa y validada: **87 suites de prueba, 829 pruebas pasadas al 100%**, `npm run typecheck`, `npm run lint` y empaquetado de producción `npm run build` completados con 0 errores y 0 advertencias.
+- **Backend (`api-credit-warrior`)**: Contrato documentado en `docs/openapi.json` (OpenAPI 3.1.0) y `docs/resume-api.md`, operando localmente en `http://127.0.0.1:8000`.
+  - **Contrato actualizado (backend spec 006):** devoluciones (`/api/v1/refunds`, 5 endpoints) y nuevos campos en `dashboard/summary` y `dashboard/projection` (`card_refunds_generated`, `card_refunds_applied`, `credit_balance_carried`, `external_refunds_applied`, `unapplied_refund_balance`, `out_of_pocket`, `refund_items`, netos por persona y cobertura externa por cuota). **Integrado en el front (spec 010 T1–T9):** tipos, esquemas, servicio, hooks, vista `/refunds`, cronograma de compras y dashboard; pendiente T10 (suite de integración y regresión completa).
+  - **Reglas nuevas:** `RefundResponse.amount` es siempre positivo (el signo negativo es solo presentación del dashboard); `total_due` (deuda de tarjeta) y `out_of_pocket` (caja real) se muestran por separado y no son intercambiables; no recalcular devoluciones ni prorrateos, usar `net_card_due`, `net_out_of_pocket`, `refund_items` y `active_installments.net_amount`; tras crear, editar o eliminar una devolución, refrescar `dashboard/summary` y `dashboard/projection` porque los saldos son derivados.
 
 ---
 
@@ -85,8 +87,13 @@ Este archivo mantiene el estado vivo del desarrollo de **Credit Warrior Web**, e
 | **Expenses** | `PUT /api/v1/expenses/{expense_id}` | `expense_id: UUID` | `ExpenseUpdate` (`.strict()`) | `200` `ExpenseRead` / `404` / `422` | `expensesService.update` / `useUpdateExpense()` | Implementado y Probado (`001`, `005`) |
 | **Expenses** | `DELETE /api/v1/expenses/{expense_id}` | `expense_id: UUID` | — | `204 No Content` / `404` / `422` | `expensesService.remove` / `useDeleteExpense()` | Implementado y Probado (`001`, `005`) |
 | **Expenses** | `GET /api/v1/expenses/{expense_id}/schedule` | `expense_id: UUID` | — | `200` `ExpenseScheduleResponse` / `404` / `422` | `expensesService.getSchedule` / `useExpenseSchedule(expenseId)` | Implementado y Probado (`001`, `005`, `006`) |
-| **Dashboard** | `GET /api/v1/dashboard/summary` | `period?: YYYY-MM` (opcional; sin param retorna próximo mes) | — | `200` `DashboardSummaryResponse` / `400` / `422` | `dashboardService.getSummary` / `useDashboardSummary(period)` | Implementado y Probado en UI (`001`, `006`, `009`) |
-| **Dashboard** | `GET /api/v1/dashboard/projection` | `start_period?: YYYY-MM`, `months?: 1..24` (default `6`) | — | `200` `DashboardProjectionResponse` / `400` / `422` | `dashboardService.getProjection` / `useDashboardProjection(params)` | Implementado y Probado en UI (`001`, `006`) |
+| **Dashboard** | `GET /api/v1/dashboard/summary` | `period?: YYYY-MM` (opcional; sin param retorna próximo mes) | — | `200` `DashboardSummaryResponse` / `400` / `422` | `dashboardService.getSummary` / `useDashboardSummary(period)` | Implementado y Probado en UI (`001`, `006`, `009`, `010`) |
+| **Dashboard** | `GET /api/v1/dashboard/projection` | `start_period?: YYYY-MM`, `months?: 1..24` (default `6`) | — | `200` `DashboardProjectionResponse` / `400` / `422` | `dashboardService.getProjection` / `useDashboardProjection(params)` | Implementado y Probado en UI (`001`, `006`, `010`) |
+| **Refunds** | `GET /api/v1/refunds` | `card_id?`, `expense_id?`, `destination?` (`CARD` \| `EXTERNAL`), `date_from?`, `date_to?` | — | `200` `RefundResponse[]` / `422` | `refundsService.list` / `useRefunds(filters)` | Implementado y Probado (`010`) |
+| **Refunds** | `POST /api/v1/refunds` | — | `RefundCreate` (`.strict()`) | `201` `RefundResponse` / `404` / `422` | `refundsService.create` / `useCreateRefund()` | Implementado y Probado (`010`) |
+| **Refunds** | `GET /api/v1/refunds/{refund_id}` | `refund_id: UUID` | — | `200` `RefundResponse` / `404` / `422` | `refundsService.getById` / `useRefund(refundId)` | Implementado y Probado (`010`) |
+| **Refunds** | `PATCH /api/v1/refunds/{refund_id}` | `refund_id: UUID` | `RefundUpdate` (`.strict()`, al menos un campo) | `200` `RefundResponse` / `404` / `422` | `refundsService.update` / `useUpdateRefund()` | Implementado y Probado (`010`) |
+| **Refunds** | `DELETE /api/v1/refunds/{refund_id}` | `refund_id: UUID` | — | `204 No Content` / `404` / `422` | `refundsService.remove` / `useDeleteRefund()` | Implementado y Probado (`010`) |
 
 ---
 
