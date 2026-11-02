@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { getDashboardSummary, getDashboardProjection } from '@/services/dashboard.service';
 import { listExpenses } from '@/services/expenses.service';
+import { listRefunds } from '@/services/refunds.service';
 import { listCards } from '@/services/cards.service';
 import { listPersons } from '@/services/persons.service';
 
@@ -71,6 +72,26 @@ export async function prefetchNavigationTarget(
             queryKey: queryKeys.persons.list(),
             queryFn: () => listPersons(),
             staleTime: CATALOGS_STALE_TIME,
+          }),
+        ]);
+        break;
+
+      case '/refunds':
+        await Promise.allSettled([
+          queryClient.prefetchQuery({
+            queryKey: queryKeys.refunds.list({}),
+            queryFn: () => listRefunds({}),
+            staleTime: EXPENSES_STALE_TIME,
+          }),
+          queryClient.prefetchQuery({
+            queryKey: queryKeys.cards.list({}),
+            queryFn: () => listCards({}),
+            staleTime: CATALOGS_STALE_TIME,
+          }),
+          queryClient.prefetchQuery({
+            queryKey: queryKeys.expenses.list({}),
+            queryFn: () => listExpenses({}),
+            staleTime: EXPENSES_STALE_TIME,
           }),
         ]);
         break;

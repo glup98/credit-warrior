@@ -12,6 +12,7 @@ import {
   Plus,
   ShieldCheck,
   Activity,
+  Undo2,
 } from 'lucide-react';
 import { useQuickExpense } from '@/features/expenses/context/quick-expense-context';
 import { useHealthCheck } from '@/hooks/queries/use-health';
@@ -28,6 +29,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/expenses', label: 'Compras', icon: Receipt },
+  { href: '/refunds', label: 'Devoluciones', icon: Undo2 },
   { href: '/cards', label: 'Tarjetas', icon: CreditCard },
   { href: '/persons', label: 'Personas', icon: Users },
 ];

@@ -19,6 +19,9 @@ function getHeaderTitle(pathname: string): string {
   if (pathname === '/persons' || pathname.startsWith('/persons/')) {
     return 'Participantes';
   }
+  if (pathname === '/refunds' || pathname.startsWith('/refunds/')) {
+    return 'Devoluciones';
+  }
   return 'Credit Warrior';
 }
 
