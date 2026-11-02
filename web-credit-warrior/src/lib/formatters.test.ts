@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatCurrency,
+  formatSignedCurrency,
   formatPercentage,
   formatPeriod,
   formatDate,
   formatMaskedCard,
   toCents,
+  toSignedCents,
   formatLocalDate,
 } from './formatters';
 
@@ -71,6 +73,31 @@ describe('formatters', () => {
         expect(formatCurrency('invalid', 'USD')).toBe('US$0.00');
         expect(formatCurrency('-50.00', 'USD')).toBe('US$0.00');
       });
+    });
+  });
+
+  describe('formatSignedCurrency', () => {
+    it('preserves the negative sign for CLP amounts', () => {
+      expect(formatSignedCurrency('-10000', 'CLP')).toBe('-$10.000');
+      expect(formatSignedCurrency('-1000', 'CLP')).toBe('-$1.000');
+    });
+
+    it('formats positive and zero amounts exactly like formatCurrency', () => {
+      expect(formatSignedCurrency('5000', 'CLP')).toBe('$5.000');
+      expect(formatSignedCurrency('0', 'CLP')).toBe('$0');
+      expect(formatSignedCurrency('0.00', 'USD')).toBe('US$0.00');
+    });
+
+    it('preserves the negative sign for USD amounts with two decimals', () => {
+      expect(formatSignedCurrency('-33.34', 'USD')).toBe('-US$33.34');
+      expect(formatSignedCurrency('-120.00', 'USD')).toBe('-US$120.00');
+    });
+
+    it('returns the currency zero form for null, empty or invalid input', () => {
+      expect(formatSignedCurrency(null, 'CLP')).toBe('$0');
+      expect(formatSignedCurrency(undefined, 'USD')).toBe('US$0.00');
+      expect(formatSignedCurrency('', 'CLP')).toBe('$0');
+      expect(formatSignedCurrency('invalid', 'USD')).toBe('US$0.00');
     });
   });
 
@@ -273,6 +300,30 @@ describe('formatters', () => {
       const split2 = toCents('33.33'); // 3333
       const split3 = toCents('33.34'); // 3334
       expect(split1 + split2 + split3).toBe(10000);
+    });
+  });
+
+  describe('toSignedCents', () => {
+    it('keeps the sign for integer and decimal values', () => {
+      expect(toSignedCents('100')).toBe(10000);
+      expect(toSignedCents('-100')).toBe(-10000);
+      expect(toSignedCents('-33.34')).toBe(-3334);
+      expect(toSignedCents('33.3')).toBe(3330);
+      expect(toSignedCents('-0.5')).toBe(-50);
+      expect(toSignedCents('0')).toBe(0);
+    });
+
+    it('returns 0 for falsy or invalid values', () => {
+      expect(toSignedCents(null)).toBe(0);
+      expect(toSignedCents(undefined)).toBe(0);
+      expect(toSignedCents('')).toBe(0);
+      expect(toSignedCents('abc')).toBe(0);
+      expect(toSignedCents('-10.123')).toBe(0);
+    });
+
+    it('distinguishes negative from positive values', () => {
+      expect(toSignedCents('-30.00')).toBeLessThan(0);
+      expect(toSignedCents('30.00')).toBeGreaterThan(0);
     });
   });
 

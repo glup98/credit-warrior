@@ -65,6 +65,45 @@ export function formatCurrency(
 }
 
 /**
+ * Convierte un string decimal con signo opcional a unidades enteras (centavos/centésimas).
+ * A diferencia de `toCents`, preserva el signo negativo de los campos derivados del dashboard
+ * (`external_refunds_applied`, `refund_items[].amount`, `net_card_due`, `out_of_pocket`).
+ * Solo parsea: no suma, no redondea ni recalcula cifras financieras.
+ */
+export function toSignedCents(val?: string | null): number {
+  if (!val || typeof val !== 'string') return 0;
+  const match = /^(-?)(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(val.trim());
+  if (!match) return 0;
+
+  const sign = match[1] === '-' ? -1 : 1;
+  const intCents = Number(match[2]) * 100;
+  const decimalCents = Number((match[3] ?? '').padEnd(2, '0'));
+
+  return sign * (intCents + decimalCents);
+}
+
+/**
+ * Formatea montos con signo negativo preservado (campos derivados del dashboard
+ * como `card_refunds_applied`, `external_refunds_applied` o `refund_items[].amount`).
+ * Delega el valor absoluto en `formatCurrency`; nunca recalcula la cifra.
+ */
+export function formatSignedCurrency(
+  amount: string | null | undefined,
+  currency: Currency,
+): string {
+  if (!amount || typeof amount !== 'string') {
+    return formatCurrency(amount, currency);
+  }
+
+  const trimmed = amount.trim();
+  if (trimmed.startsWith('-')) {
+    return `-${formatCurrency(trimmed.slice(1), currency)}`;
+  }
+
+  return formatCurrency(trimmed, currency);
+}
+
+/**
  * Formatea porcentajes a 2 decimales fijos con sufijo % (ej. "70" -> "70.00%").
  */
 export function formatPercentage(percentage: string | null | undefined): string {
