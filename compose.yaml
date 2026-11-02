@@ -1,0 +1,87 @@
+# Full local stack: PostgreSQL + FastAPI + Next.js.
+# Usage: docker compose up --build   (or `make up`)
+#
+# Only loopback is published on the host, matching the API's 127.0.0.1 rule.
+# Copy .env.example to .env to override ports or credentials.
+
+name: credit-warrior
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-credit_warrior_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-credit_warrior_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-credit_warrior}
+    ports:
+      # 5433 on the host: a local PostgreSQL already owns 5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot service: applies Alembic migrations before the API starts.
+  migrate:
+    build:
+      context: ./api-credit-warrior
+    image: credit-warrior-api:local
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-credit_warrior_app}:${POSTGRES_PASSWORD:-credit_warrior_pass}@db:5432/${POSTGRES_DB:-credit_warrior}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./api-credit-warrior
+    image: credit-warrior-api:local
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-credit_warrior_app}:${POSTGRES_PASSWORD:-credit_warrior_pass}@db:5432/${POSTGRES_DB:-credit_warrior}
+      # Must match the port the browser loads the web app from, or CORS blocks it.
+      ALLOWED_ORIGINS: '["http://localhost:${WEB_PORT:-3000}","http://127.0.0.1:${WEB_PORT:-3000}"]'
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health').read()",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+  web:
+    build:
+      context: ./web-credit-warrior
+      args:
+        # Baked into the browser bundle at build time: must be reachable from
+        # the browser, never the internal `api:8000` address.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${API_PORT:-8000}}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  db-data:
