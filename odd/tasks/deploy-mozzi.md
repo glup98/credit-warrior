@@ -65,6 +65,8 @@ tailnet, without disturbing the media (arr) stack, with daily database backups p
   Persistent); manual service run pulled 2 dumps. Restore drill done locally in T1 (L4).
 - L9 (user + evidence, T3): "Esta listo lo que tenia que hacer en tailscale". CertDomains set,
   OperatorUser mozzi. Serve: 443 -> 127.0.0.1:3100, 8443 -> 127.0.0.1:8100, both "tailnet only",
-  Funnel off. HTTPS check: web 200 with a valid Let's Encrypt cert (until 2027-03-06), API health
+  Funnel off. HTTPS check: web 200 with a valid Let's Encrypt cert (until 2027-03-06), API health on :8443
   ok, CORS allows the origin, CSP connect-src includes :8443, sw.js and manifest 200. LAN ports
   3100/8100/443/8443 unreachable.
+- L10 (evidence, independent verify of T3): S1 PASS, S2 PASS (read-only, live). Checks ran from
+  mozzi against its tailnet IP; a check from a real tailnet client (phone) is still pending.
