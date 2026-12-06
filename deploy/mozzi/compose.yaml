@@ -1,0 +1,131 @@
+# Credit Warrior on the home server (mozzi), reachable only through Tailscale.
+#
+# Lives next to the media (arr) stack without disturbing it:
+#   - its own compose project, network, and volume;
+#   - loopback-only ports (3100 web, 8100 api) that Tailscale Serve publishes on the tailnet;
+#   - CPU/RAM limits and a lower CPU weight, so media containers win under contention;
+#   - bounded json logs (the disk is shared with the media library);
+#   - excluded from watchtower, so nothing restarts the database behind our back.
+#
+# Images are built on the laptop and shipped by deploy.sh; this file never builds.
+# Required .env next to this file (created by deploy.sh, mode 600):
+#   POSTGRES_PASSWORD, CW_TAG, PUBLIC_ORIGIN, BACKUP_UID_GID
+
+name: credit-warrior
+
+x-common: &common
+  restart: unless-stopped
+  cpu_shares: 512
+  labels:
+    com.centurylinklabs.watchtower.enable: "false"
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-db-env: &db-env
+  POSTGRES_USER: credit_warrior_app
+  POSTGRES_DB: credit_warrior
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+services:
+  db:
+    <<: *common
+    image: postgres:16-alpine
+    environment: *db-env
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    mem_limit: 256m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # One-shot: applies Alembic migrations before the API starts.
+  migrate:
+    <<: *common
+    restart: "no"
+    image: credit-warrior-api:${CW_TAG:?set CW_TAG in .env}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://credit_warrior_app:${POSTGRES_PASSWORD}@db:5432/credit_warrior
+    mem_limit: 256m
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *common
+    image: credit-warrior-api:${CW_TAG}
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg://credit_warrior_app:${POSTGRES_PASSWORD}@db:5432/credit_warrior
+      ALLOWED_ORIGINS: '["${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN in .env}"]'
+      DB_POOL_SIZE: "5"
+      DB_MAX_OVERFLOW: "5"
+    ports:
+      - "127.0.0.1:8100:8000"
+    mem_limit: 256m
+    cpus: 1.0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health').read()",
+        ]
+      interval: 30s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  web:
+    <<: *common
+    image: credit-warrior-web:${CW_TAG}
+    ports:
+      - "127.0.0.1:3100:3000"
+    mem_limit: 384m
+    cpus: 1.0
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  # Daily logical backup into ./backups (pulled to the laptop by pull-backups.sh).
+  backup:
+    <<: *common
+    image: postgres:16-alpine
+    user: ${BACKUP_UID_GID:-1000:1000}
+    entrypoint: ["/bin/sh", "/backup-loop.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: credit_warrior_app
+      PGDATABASE: credit_warrior
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: "30"
+      BACKUP_INTERVAL_SECONDS: "86400"
+    volumes:
+      - ./backups:/backups
+      - ./backup-loop.sh:/backup-loop.sh:ro
+    mem_limit: 128m
+    cpus: 0.5
+    # Wait for the schema: dumping before migrations yields an empty backup.
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:

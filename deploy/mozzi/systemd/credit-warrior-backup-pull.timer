@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily pull of Credit Warrior database dumps from mozzi
+
+[Timer]
+OnCalendar=*-*-* 12:00:00
+# The laptop is not always on: run at the next boot when a run was missed.
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target

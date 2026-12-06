@@ -1,0 +1,9 @@
+[Unit]
+Description=Pull Credit Warrior database dumps from mozzi
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Installed by: deploy/mozzi/install-backup-timer.sh (rewrites the path below).
+ExecStart=%h/src/learning/credit-warrior/deploy/mozzi/pull-backups.sh

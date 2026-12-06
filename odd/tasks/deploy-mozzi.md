@@ -1,0 +1,51 @@
+# Deploy Credit Warrior to mozzi (Tailscale-only)
+
+Run the full stack on the home server `mozzi` (ssh alias `mozzilab`) reachable only over the
+tailnet, without disturbing the media (arr) stack, with daily database backups pulled to the laptop.
+
+## Specs
+
+- S1 "publicarla para yo tener acceso desde donde sea" — the app is reachable from the user's and
+  his wife's devices anywhere, over Tailscale only (option "A. mozzi + Tailscale"), never exposed
+  to the public internet (the API has no authentication).
+- S2 "que no afecte al arr stack multimedia que esta corriendo alli actualmente" — separate compose
+  project, loopback-only ports that do not collide (3100 web, 8100 api), CPU/RAM limits, lower CPU
+  priority, bounded logs, excluded from watchtower auto-updates.
+- S3 "que no ocupe tantisimo espacio" — images are built on the laptop and shipped; only the current
+  and previous image tags are kept on mozzi.
+- S4 Backups: daily `pg_dump` on mozzi with retention, copied off-server to "Mi laptop (rsync)".
+- S5 "lo mejor es que me afecte lo menos posible" — one command deploys; restore is documented.
+
+## Tasks
+
+- T1 [S2-S5] Deploy artifacts in `deploy/mozzi/` (compose, deploy script, backup loop, pull script,
+  README), validated locally — inline — commit: (this commit)
+- T2 [S1-S3] First deploy to mozzi after explicit confirmation — inline — commit: n/a (remote)
+- T3 [S1] Tailscale Serve HTTPS (443 web, 8443 api) and end-to-end check — needs user steps
+- T4 [S4] Laptop systemd user timer pulling backups + restore drill — inline
+
+## Log
+
+- L1 (user): "Bien llegamos a un puento 10 de 10 de este proyecto, lo he probado en local por dos
+  meses y me a ayudado demasiado a organizarme, logramos captar la escencia de lo que queria con la
+  app, necesito pasar al siguiente paso, publicarla para yo tener acceso desde donde sea, me estoy
+  planteando varias cosas con lo que necesito, tengo un miniservidor el cual se llama mozzi, puedes
+  acceder por ssh desde aqui con mozzi@192.168.31.226 deberias tener configurado todo para entras y
+  ya, lo puedes revisar pero lo que encontraras en uns servidor multimedia, tiene solo 500gb pero por
+  el momento me sirve hasta que lo amplie a 2tb, pero no se que tanto espacio drama de configuracion
+  haga u ocupe hacer una instalacion del front/back/bd de la app alli, otra opcion seria que
+  averiguaras algun servicio alojado en la web que pueda tener trafico gratis, por que al final solo
+  lo uso yo y mi esposa, pero tambien habria que ver como se hace con la BD, en fin, considera todas
+  estas aristas y dame el mejor plan, lo mejor es que me afecte lo menos posible, por ejemplo si lo
+  mejor es el servidor que tengo que no afecte al arr stack multimedia que esta corriendo alli
+  actualmente, que no ocupe tantisimo espacio, si es mejor algo alojado en internet que sea lo mas
+  gratis posible y asi."
+- L2 (user decision): deployment "A. mozzi + Tailscale (recomendada)"; backups "Mi laptop (rsync)".
+- L3 (evidence, mozzi): x86_64 Ubuntu 26.04, 4 cores, 14 GiB RAM (12 available), disk 94 % used
+  (29 GB free, single partition shared with media), Docker 29.7 + Compose v5, Tailscale up as
+  `mozzilab.taila19796.ts.net` with HTTPS certs disabled (CertDomains null), no crontab, sudo needs
+  a password, watchtower updates all containers daily at 04:00 with cleanup, port 3000 taken.
+- L4 (evidence, T1 local drill): stack healthy on 127.0.0.1:3100/8100, CORS allows PUBLIC_ORIGIN,
+  limits/labels/log caps applied; real RAM ~170 MB. First automatic dump was empty (855 B, 0
+  tables): backup raced migrations. Fix: backup-loop waits for `alembic_version` before dumping.
+  Re-run: 18 KB dump, 7 tables restored into a scratch database.

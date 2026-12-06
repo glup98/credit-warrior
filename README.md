@@ -63,6 +63,15 @@ Optional overrides: create a `.env` at the repository root (git-ignored) with an
 
 Wipe the database as well: `docker compose down -v`.
 
+## Deploy on the Home Server
+
+The stack runs on the home server `mozzi`, reachable only over Tailscale (the API has no authentication). Setup, deploy, rollback, backups, and restore: [`deploy/mozzi/README.md`](./deploy/mozzi/README.md).
+
+```bash
+deploy/mozzi/deploy.sh             # build HEAD on this machine and run it on mozzi
+deploy/mozzi/deploy.sh --rollback  # back to the previous images
+```
+
 ## Monorepo Commands
 
 | Command | What it does |

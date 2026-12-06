@@ -1,0 +1,93 @@
+# Deploy on mozzi (home server, Tailscale only)
+
+Credit Warrior runs on the home server `mozzi` next to the media stack and is reachable
+**only from devices on the tailnet**. The API has no authentication, so it must never be
+published to the public internet (no port forwarding, no public tunnel).
+
+```
+phone / laptop (Tailscale)
+   │ https://mozzilab.taila19796.ts.net        → Tailscale Serve :443  → 127.0.0.1:3100 (web)
+   │ https://mozzilab.taila19796.ts.net:8443   → Tailscale Serve :8443 → 127.0.0.1:8100 (api)
+mozzi ── compose project "credit-warrior": db · migrate · api · web · backup
+```
+
+## Footprint and isolation
+
+| Concern | How it is handled |
+|---|---|
+| Media stack | Own compose project/network/volume; loopback-only ports 3100/8100 |
+| CPU / RAM | `cpus` and `mem_limit` per service (≈1 GB cap total, ~300 MB real); `cpu_shares: 512` so media wins under contention |
+| Disk | ~750 MB of images; only the current and previous tags are kept; logs capped at 30 MB per container |
+| Watchtower | All services carry `com.centurylinklabs.watchtower.enable=false` |
+| Builds | Done on the laptop; mozzi only loads finished images |
+
+## One-time setup
+
+1. **Enable HTTPS certificates** for the tailnet: Tailscale admin console → DNS →
+   *HTTPS Certificates* → Enable (MagicDNS is already on).
+2. **Let the `mozzi` user manage Tailscale Serve** (on mozzi, once, needs the sudo password):
+   ```bash
+   sudo tailscale set --operator=mozzi
+   ```
+3. First deploy from the laptop (see below), then publish the two ports on the tailnet (persists
+   across reboots):
+   ```bash
+   ssh mozzilab 'tailscale serve --bg --https=443 http://127.0.0.1:3100 &&
+                 tailscale serve --bg --https=8443 http://127.0.0.1:8100 &&
+                 tailscale serve status'
+   ```
+4. Install Tailscale on each phone/laptop that needs the app and sign in to the same tailnet
+   (or share the `mozzilab` machine with another Tailscale account). Open
+   `https://mozzilab.taila19796.ts.net` and "Add to Home screen" to install the PWA.
+5. Daily off-server backup copy on the laptop: `deploy/mozzi/install-backup-timer.sh`.
+
+## Everyday commands (from the laptop, repository root)
+
+| Command | What it does |
+|---|---|
+| `deploy/mozzi/deploy.sh` | Build `HEAD`, ship the images, run migrations, restart, wait for health |
+| `deploy/mozzi/deploy.sh --rollback` | Switch back to the previously deployed images |
+| `deploy/mozzi/pull-backups.sh` | Copy dumps to `~/backups/credit-warrior` now |
+| `ssh mozzilab 'cd credit-warrior && docker compose ps'` | Service status |
+| `ssh mozzilab 'cd credit-warrior && docker compose logs -f api'` | Follow API logs |
+
+`deploy.sh` refuses to run with uncommitted changes (`CW_ALLOW_DIRTY=1` overrides and tags the
+images `<sha>-dirty`). The browser API URL is baked into the web image at build time, so a
+change of hostname or port needs a new deploy (`CW_PUBLIC_HOST`, `CW_API_PUBLIC_PORT`).
+
+Rollback restores the previous **images** only. Migrations are not reverted; a migration that
+breaks the old code needs a database restore (below).
+
+## Configuration on mozzi
+
+`~/credit-warrior/.env` (mode 600) is created by the first deploy with a random database
+password generated on the server; it never leaves mozzi. It holds `POSTGRES_PASSWORD`,
+`CW_TAG`, `CW_PREV_TAG`, `PUBLIC_ORIGIN`, and `BACKUP_UID_GID`. Do not delete it: the database
+volume was initialised with that password.
+
+## Backups
+
+- The `backup` service writes `~/credit-warrior/backups/credit_warrior-<UTC>.dump`
+  (`pg_dump` custom format) at start-up and every 24 h, keeping 30 days on mozzi.
+- The laptop timer copies them daily (or at the next boot after a missed run) to
+  `~/backups/credit-warrior`, keeping 180 days. It needs the laptop on the home LAN
+  (`ssh mozzilab` resolves to the LAN address).
+
+### Restore
+
+```bash
+# On mozzi; pick the dump to restore.
+cd ~/credit-warrior
+docker compose stop web api
+docker compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner \
+  -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backups/credit_warrior-YYYYMMDDTHHMMSSZ.dump
+docker compose start api web
+```
+
+From a laptop copy, first `rsync ~/backups/credit-warrior/<file> mozzilab:credit-warrior/backups/`.
+
+## Known risk: shared, nearly full disk
+
+mozzi's single partition is shared with the media library. If downloads fill it, PostgreSQL
+can no longer write. Keep a free-space floor in qBittorrent/SABnzbd and rely on the laptop
+copies until the 2 TB disk arrives.
