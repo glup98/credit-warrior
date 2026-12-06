@@ -20,9 +20,10 @@ tailnet, without disturbing the media (arr) stack, with daily database backups p
 
 - T1 [S2-S5] Deploy artifacts in `deploy/mozzi/` (compose, deploy script, backup loop, pull script,
   README), validated locally — inline — commit: (this commit)
-- T2 [S1-S3] First deploy to mozzi after explicit confirmation — inline — commit: n/a (remote)
+- T2 [S1-S3] First deploy to mozzi after explicit confirmation — inline — done (40ea520)
 - T3 [S1] Tailscale Serve HTTPS (443 web, 8443 api) and end-to-end check — needs user steps
 - T4 [S4] Laptop systemd user timer pulling backups + restore drill — inline
+- T5 [S1] Migrate local data to mozzi (user-approved, L7) — inline — done
 
 ## Log
 
@@ -54,3 +55,11 @@ tailnet, without disturbing the media (arr) stack, with daily database backups p
   (600/700), rollback restarts only api/web (no migrate with old image), best-effort image prune,
   rollback checks previous images exist, stale-dump alarm in pull-backups, stale .partial cleanup,
   cpus on migrate, README figures. Retested locally: dump 600, stale partial removed.
+- L6 (evidence, T2): mozzi has no rsync, switched to scp/tar (40ea520). Deploy 40ea520 healthy;
+  ~136 MB RAM, ~1.3 GB images, 27 GB free; 15 arr containers untouched; server env file mode
+  600, backups dir 700.
+- L7 (user decision + evidence, T5): "Sí, cópialos". Local PG14 data-only dump restored in one
+  transaction into the empty mozzi DB; counts match (cards 3, expenses 21, fees 0, persons 2,
+  refunds 4, splits 35); post-import dump 21919 B.
+- L8 (user decision + evidence, T4): "Sí, instálalo". Laptop user timer enabled (daily 12:00,
+  Persistent); manual service run pulled 2 dumps. Restore drill done locally in T1 (L4).
