@@ -5,7 +5,7 @@
 set -euo pipefail
 
 REMOTE="${CW_REMOTE:-mozzilab}"
-REMOTE_DIR="${CW_REMOTE_DIR:-credit-warrior}/backups/"
+REMOTE_DIR="${CW_REMOTE_DIR:-credit-warrior}/backups"
 DEST="${CW_BACKUP_DEST:-$HOME/backups/credit-warrior}"
 RETENTION_DAYS="${CW_LOCAL_RETENTION_DAYS:-180}"
 MAX_AGE_DAYS="${CW_BACKUP_MAX_AGE_DAYS:-3}"   # newest dump older than this = backups stopped
@@ -13,8 +13,12 @@ MAX_AGE_DAYS="${CW_BACKUP_MAX_AGE_DAYS:-3}"   # newest dump older than this = ba
 umask 077
 mkdir -p "$DEST"
 chmod 700 "$DEST"
-rsync -a --chmod=D700,F600 --exclude '*.partial' -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
-  "$REMOTE:$REMOTE_DIR" "$DEST/"
+# tar over ssh (mozzi has no rsync). Only finished dumps; tar keeps their mtimes, which the
+# staleness check below relies on. The whole set is a few MB, so it is copied every run.
+ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE" \
+  "cd '$REMOTE_DIR' && find . -maxdepth 1 -name 'credit_warrior-*.dump' -print0 | tar --null -T - -cf -" \
+  | tar -xf - -C "$DEST" --no-same-owner
+chmod 600 "$DEST"/credit_warrior-*.dump 2>/dev/null || true
 
 find "$DEST" -maxdepth 1 -name 'credit_warrior-*.dump' -mtime "+$RETENTION_DAYS" -print -delete
 

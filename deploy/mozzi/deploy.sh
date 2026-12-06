@@ -98,7 +98,8 @@ deploy() {
 
   log "Copying compose files to $REMOTE:~/$REMOTE_DIR"
   remote "mkdir -p '$REMOTE_DIR/backups' && chmod 700 '$REMOTE_DIR' '$REMOTE_DIR/backups'"
-  rsync -a "$HERE/compose.yaml" "$HERE/backup-loop.sh" "$REMOTE:$REMOTE_DIR/"
+  # scp, not rsync: mozzi has no rsync installed.
+  scp -q -o BatchMode=yes "$HERE/compose.yaml" "$HERE/backup-loop.sh" "$REMOTE:$REMOTE_DIR/"
 
   log "Shipping images (compressed) to $REMOTE"
   docker save "credit-warrior-api:$tag" "credit-warrior-web:$tag" | gzip -1 | remote 'gunzip | docker load'

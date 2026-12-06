@@ -88,7 +88,7 @@ docker compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner \
 docker compose start api web
 ```
 
-From a laptop copy, first `rsync ~/backups/credit-warrior/<file> mozzilab:credit-warrior/backups/`.
+From a laptop copy, first `scp ~/backups/credit-warrior/<file> mozzilab:credit-warrior/backups/`.
 
 ## Known risk: shared, nearly full disk
 
