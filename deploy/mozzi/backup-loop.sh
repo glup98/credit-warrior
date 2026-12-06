@@ -2,6 +2,8 @@
 # Daily pg_dump loop, run by the `backup` service in compose.yaml.
 # Writes custom-format dumps atomically and prunes those older than the retention window.
 set -u
+# Dumps hold the full financial history: owner-only, like the .env with the password.
+umask 077
 
 : "${BACKUP_DIR:?}"
 : "${BACKUP_RETENTION_DAYS:=30}"
@@ -24,6 +26,9 @@ backup_once() {
   log "ok $(basename "$final") ($(wc -c <"$final") bytes)"
   find "$BACKUP_DIR" -maxdepth 1 -name 'credit_warrior-*.dump' \
     -mtime "+$BACKUP_RETENTION_DAYS" -print -delete | sed 's/^/[backup] pruned /'
+  # Leftovers of a dump killed mid-run (restart, OOM) would otherwise pile up on the shared disk.
+  find "$BACKUP_DIR" -maxdepth 1 -name 'credit_warrior-*.dump.partial' -mmin +60 -print -delete \
+    | sed 's/^/[backup] removed stale /'
 }
 
 # Never dump before migrations have created the schema: that yields an empty backup.

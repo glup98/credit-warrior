@@ -16,7 +16,7 @@ mozzi ── compose project "credit-warrior": db · migrate · api · web · ba
 | Concern | How it is handled |
 |---|---|
 | Media stack | Own compose project/network/volume; loopback-only ports 3100/8100 |
-| CPU / RAM | `cpus` and `mem_limit` per service (≈1 GB cap total, ~300 MB real); `cpu_shares: 512` so media wins under contention |
+| CPU / RAM | `cpus` and `mem_limit` per service (1.3 GB cap total, ~170 MB measured); `cpu_shares: 512` so media wins under contention |
 | Disk | ~750 MB of images; only the current and previous tags are kept; logs capped at 30 MB per container |
 | Watchtower | All services carry `com.centurylinklabs.watchtower.enable=false` |
 | Builds | Done on the laptop; mozzi only loads finished images |
@@ -55,8 +55,9 @@ mozzi ── compose project "credit-warrior": db · migrate · api · web · ba
 images `<sha>-dirty`). The browser API URL is baked into the web image at build time, so a
 change of hostname or port needs a new deploy (`CW_PUBLIC_HOST`, `CW_API_PUBLIC_PORT`).
 
-Rollback restores the previous **images** only. Migrations are not reverted; a migration that
-breaks the old code needs a database restore (below).
+Rollback restarts only `api` and `web` on the previous images; it does not run migrations and
+does not revert them. If the newer deploy changed the schema in a way the old code cannot read,
+restore the dump taken before that deploy (below). Rollback depth is one deploy.
 
 ## Configuration on mozzi
 
@@ -69,9 +70,12 @@ volume was initialised with that password.
 
 - The `backup` service writes `~/credit-warrior/backups/credit_warrior-<UTC>.dump`
   (`pg_dump` custom format) at start-up and every 24 h, keeping 30 days on mozzi.
+- Dumps and their directories are owner-only (600/700) on mozzi and on the laptop.
 - The laptop timer copies them daily (or at the next boot after a missed run) to
   `~/backups/credit-warrior`, keeping 180 days. It needs the laptop on the home LAN
-  (`ssh mozzilab` resolves to the LAN address).
+  (`ssh mozzilab` resolves to the LAN address). The run fails when the newest dump is older
+  than 3 days, so a stuck backup service shows up in
+  `systemctl --user status credit-warrior-backup-pull`.
 
 ### Restore
 

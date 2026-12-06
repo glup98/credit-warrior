@@ -1,7 +1,5 @@
 [Unit]
 Description=Pull Credit Warrior database dumps from mozzi
-Wants=network-online.target
-After=network-online.target
 
 [Service]
 Type=oneshot

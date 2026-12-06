@@ -8,13 +8,20 @@ REMOTE="${CW_REMOTE:-mozzilab}"
 REMOTE_DIR="${CW_REMOTE_DIR:-credit-warrior}/backups/"
 DEST="${CW_BACKUP_DEST:-$HOME/backups/credit-warrior}"
 RETENTION_DAYS="${CW_LOCAL_RETENTION_DAYS:-180}"
+MAX_AGE_DAYS="${CW_BACKUP_MAX_AGE_DAYS:-3}"   # newest dump older than this = backups stopped
 
+umask 077
 mkdir -p "$DEST"
-rsync -a --exclude '*.partial' -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
+chmod 700 "$DEST"
+rsync -a --chmod=D700,F600 --exclude '*.partial' -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
   "$REMOTE:$REMOTE_DIR" "$DEST/"
 
 find "$DEST" -maxdepth 1 -name 'credit_warrior-*.dump' -mtime "+$RETENTION_DAYS" -print -delete
 
 latest="$(find "$DEST" -maxdepth 1 -name 'credit_warrior-*.dump' -printf '%f\n' | sort | tail -1)"
 [ -n "$latest" ] || { echo "error: no dumps found in $DEST" >&2; exit 1; }
+if [ -z "$(find "$DEST" -maxdepth 1 -name "$latest" -mtime "-$MAX_AGE_DAYS")" ]; then
+  echo "error: newest dump $latest is older than $MAX_AGE_DAYS days; check the backup service on $REMOTE" >&2
+  exit 1
+fi
 echo "ok: $(find "$DEST" -maxdepth 1 -name 'credit_warrior-*.dump' | wc -l) dumps, latest $latest"

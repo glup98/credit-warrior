@@ -49,3 +49,8 @@ tailnet, without disturbing the media (arr) stack, with daily database backups p
   limits/labels/log caps applied; real RAM ~170 MB. First automatic dump was empty (855 B, 0
   tables): backup raced migrations. Fix: backup-loop waits for `alembic_version` before dumping.
   Re-run: 18 KB dump, 7 tables restored into a scratch database.
+- L5 (evidence, verification of 91cfd63): native review approved (lineage review-16638d0bddc2f744)
+  with 12 advisory findings; gentle-ai-verify S2-S5 PASS with caveats. Applied: owner-only dumps
+  (600/700), rollback restarts only api/web (no migrate with old image), best-effort image prune,
+  rollback checks previous images exist, stale-dump alarm in pull-backups, stale .partial cleanup,
+  cpus on migrate, README figures. Retested locally: dump 600, stale partial removed.

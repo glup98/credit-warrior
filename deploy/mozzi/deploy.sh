@@ -24,25 +24,40 @@ die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 remote() { ssh -o BatchMode=yes "$REMOTE" "$@"; }
 
 # Starts the stack with the tag in .env, waits for health, keeps only CW_TAG and CW_PREV_TAG.
+# Mode "full" runs migrations first; mode "app" (rollback) restarts only api and web, because
+# an older image cannot run `alembic upgrade head` against a schema migrated by a newer one.
 remote_up() {
-  remote bash -s -- "$REMOTE_DIR" <<'EOF'
+  remote bash -s -- "$REMOTE_DIR" "${1:-full}" <<'EOF'
 set -euo pipefail
 cd "$HOME/$1"
-docker compose up -d --remove-orphans
+if [ "$2" = app ]; then
+  docker compose up -d --no-deps api web
+else
+  docker compose up -d --remove-orphans
+fi
 for svc in api web; do
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 90); do
     state=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$svc")" 2>/dev/null || echo starting)
     [ "$state" = healthy ] && break
     sleep 2
   done
-  [ "$state" = healthy ] || { docker compose logs --tail 50 "$svc"; echo "error: $svc is $state" >&2; exit 1; }
+  if [ "$state" != healthy ]; then
+    docker compose logs --tail 50 "$svc"
+    echo "error: $svc is $state; the previous version is one command away: deploy/mozzi/deploy.sh --rollback" >&2
+    exit 1
+  fi
   echo "$svc healthy"
 done
 . ./.env
 for repo in credit-warrior-api credit-warrior-web; do
   docker image ls "$repo" --format '{{.Tag}}' | while read -r tag; do
     if [ "$tag" != "$CW_TAG" ] && [ "$tag" != "${CW_PREV_TAG:-}" ]; then
-      docker image rm "$repo:$tag" >/dev/null && echo "removed $repo:$tag"
+      # Best effort: a failed cleanup must not turn a healthy deploy into a reported failure.
+      if docker image rm "$repo:$tag" >/dev/null 2>&1; then
+        echo "removed $repo:$tag"
+      else
+        echo "warning: could not remove $repo:$tag" >&2
+      fi
     fi
   done
 done
@@ -57,10 +72,14 @@ set -euo pipefail
 cd "$HOME/$1"
 . ./.env
 [ -n "${CW_PREV_TAG:-}" ] || { echo "error: no previous deployment recorded" >&2; exit 1; }
+for repo in credit-warrior-api credit-warrior-web; do
+  docker image inspect "$repo:$CW_PREV_TAG" >/dev/null 2>&1 \
+    || { echo "error: image $repo:$CW_PREV_TAG is no longer on this server" >&2; exit 1; }
+done
 sed -i -e "s/^CW_TAG=.*/CW_TAG=$CW_PREV_TAG/" -e "s/^CW_PREV_TAG=.*/CW_PREV_TAG=$CW_TAG/" .env
-echo "CW_TAG now $CW_PREV_TAG"
+echo "CW_TAG now $CW_PREV_TAG (database schema is left as is)"
 EOF
-  remote_up
+  remote_up app
 }
 
 deploy() {
@@ -78,7 +97,7 @@ deploy() {
     -t "credit-warrior-web:$tag" web-credit-warrior
 
   log "Copying compose files to $REMOTE:~/$REMOTE_DIR"
-  remote mkdir -p "$REMOTE_DIR/backups"
+  remote "mkdir -p '$REMOTE_DIR/backups' && chmod 700 '$REMOTE_DIR' '$REMOTE_DIR/backups'"
   rsync -a "$HERE/compose.yaml" "$HERE/backup-loop.sh" "$REMOTE:$REMOTE_DIR/"
 
   log "Shipping images (compressed) to $REMOTE"
