@@ -15,10 +15,15 @@ mkdir -p "$DEST"
 chmod 700 "$DEST"
 # tar over ssh (mozzi has no rsync). Only finished dumps; tar keeps their mtimes, which the
 # staleness check below relies on. The whole set is a few MB, so it is copied every run.
+# Extract into a staging dir and move only after the whole stream arrived, so a dropped
+# connection never leaves a truncated dump (with a fresh mtime) among the good ones.
+staging="$(mktemp -d "$DEST/.incoming.XXXXXX")"
+trap 'rm -rf "$staging"' EXIT
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE" \
   "cd '$REMOTE_DIR' && find . -maxdepth 1 -name 'credit_warrior-*.dump' -print0 | tar --null -T - -cf -" \
-  | tar -xf - -C "$DEST" --no-same-owner
-chmod 600 "$DEST"/credit_warrior-*.dump 2>/dev/null || true
+  | tar -xf - -C "$staging" --no-same-owner
+find "$staging" -maxdepth 1 -name 'credit_warrior-*.dump' -exec chmod 600 {} +
+find "$staging" -maxdepth 1 -name 'credit_warrior-*.dump' -exec mv -f -t "$DEST" {} +
 
 find "$DEST" -maxdepth 1 -name 'credit_warrior-*.dump' -mtime "+$RETENTION_DAYS" -print -delete
 
