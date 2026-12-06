@@ -21,7 +21,7 @@ tailnet, without disturbing the media (arr) stack, with daily database backups p
 - T1 [S2-S5] Deploy artifacts in `deploy/mozzi/` (compose, deploy script, backup loop, pull script,
   README), validated locally — inline — commit: (this commit)
 - T2 [S1-S3] First deploy to mozzi after explicit confirmation — inline — done (40ea520)
-- T3 [S1] Tailscale Serve HTTPS (443 web, 8443 api) and end-to-end check — needs user steps
+- T3 [S1] Tailscale Serve HTTPS (443 web, 8443 api) and end-to-end check — done (L9)
 - T4 [S4] Laptop systemd user timer pulling backups + restore drill — inline
 - T5 [S1] Migrate local data to mozzi (user-approved, L7) — inline — done
 
@@ -63,3 +63,8 @@ tailnet, without disturbing the media (arr) stack, with daily database backups p
   refunds 4, splits 35); post-import dump 21919 B.
 - L8 (user decision + evidence, T4): "Sí, instálalo". Laptop user timer enabled (daily 12:00,
   Persistent); manual service run pulled 2 dumps. Restore drill done locally in T1 (L4).
+- L9 (user + evidence, T3): "Esta listo lo que tenia que hacer en tailscale". CertDomains set,
+  OperatorUser mozzi. Serve: 443 -> 127.0.0.1:3100, 8443 -> 127.0.0.1:8100, both "tailnet only",
+  Funnel off. HTTPS check: web 200 with a valid Let's Encrypt cert (until 2027-03-06), API health
+  ok, CORS allows the origin, CSP connect-src includes :8443, sw.js and manifest 200. LAN ports
+  3100/8100/443/8443 unreachable.
