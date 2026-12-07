@@ -1,0 +1,74 @@
+# Continuous Deployment: every push to main ships the app to mozzi (tailnet only).
+#
+# The GitHub-hosted runner temporarily joins the tailnet with the official
+# tailscale/github-action, then runs the same deploy/mozzi/deploy.sh used from
+# the laptop: build the images on the runner, ship them over SSH, run
+# migrations, restart and wait for health. Rollback stays one command away:
+# `ssh mozzilab` + deploy.sh --rollback from any machine on the tailnet.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   TS_AUTH_KEY     Tailscale auth key: reusable + ephemeral + preauthorized,
+#                   created with the tag "ci" (see deploy/mozzi/README.md).
+#   MOZZI_SSH_KEY   Private SSH key authorized on mozzi (setup in README).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Ship main to mozzi
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check CD secrets are configured
+        env:
+          TS_AUTH_KEY: ${{ secrets.TS_AUTH_KEY }}
+          MOZZI_SSH_KEY: ${{ secrets.MOZZI_SSH_KEY }}
+        run: |
+          if [ -z "$TS_AUTH_KEY" ]; then
+            echo "::error::Missing secret TS_AUTH_KEY. Generate a Tailscale auth key (reusable + ephemeral + preauthorized, tag 'ci') and add it under Settings > Secrets and variables > Actions. Steps: deploy/mozzi/README.md."
+            exit 1
+          fi
+          if [ -z "$MOZZI_SSH_KEY" ]; then
+            echo "::error::Missing secret MOZZI_SSH_KEY. Paste the CI private SSH key authorized on mozzi (~/.ssh/id_ed25519_mozzi_ci on the laptop). Steps: deploy/mozzi/README.md."
+            exit 1
+          fi
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TS_AUTH_KEY }}
+          tags: tag:ci
+          # Peer visibility is eventually consistent; wait for mozzi.
+          ping: 100.98.195.111
+
+      - name: Configure SSH access to mozzi
+        env:
+          MOZZI_SSH_KEY: ${{ secrets.MOZZI_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$MOZZI_SSH_KEY" > ~/.ssh/mozzi_ci_key
+          chmod 600 ~/.ssh/mozzi_ci_key
+          cat > ~/.ssh/config <<'EOF'
+          Host mozzi-ci
+            HostName 100.98.195.111
+            User mozzi
+            IdentityFile ~/.ssh/mozzi_ci_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking accept-new
+          EOF
+
+      - name: Build, ship and start the stack
+        env:
+          CW_REMOTE: mozzi-ci
+        run: ./deploy/mozzi/deploy.sh
+
+      - name: Leave the tailnet
+        if: always()
+        run: sudo tailscale logout || true

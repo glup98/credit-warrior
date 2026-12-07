@@ -59,6 +59,41 @@ Rollback restarts only `api` and `web` on the previous images; it does not run m
 does not revert them. If the newer deploy changed the schema in a way the old code cannot read,
 restore the dump taken before that deploy (below). Rollback depth is one deploy.
 
+## CI/CD (GitHub Actions)
+
+Branch model: feature branches → `develop` (integration) → `main` (what runs on mozzi).
+CI (`.github/workflows/ci.yml`) runs the API suite (ruff + mypy + pytest) and the web suite
+(tsc + eslint + vitest + production build) on every push to `main`/`develop` and every PR.
+CD (`.github/workflows/deploy.yml`) runs the same `deploy.sh` from a GitHub-hosted runner that
+temporarily joins the tailnet — images are built on the runner, so mozzi still only loads
+finished images.
+
+One-time setup (repository admin, in the GitHub web UI):
+
+1. **Tailscale auth key** → repo secret `TS_AUTH_KEY`. In the Tailscale admin console
+   (Settings → Keys → Generate auth key): **Reusable**, **Ephemeral**, **Pre-approved**, with
+   **tag `ci`**. Paste the `tskey-auth-...` value into
+   Settings → Secrets and variables → Actions → New repository secret.
+2. **SSH key for mozzi** → repo secret `MOZZI_SSH_KEY`. The public half of
+   `~/.ssh/id_ed25519_mozzi_ci` (created once on the laptop) is already in mozzi's
+   `authorized_keys`. Paste the **content of the private key file** into the secret:
+   `cat ~/.ssh/id_ed25519_mozzi_ci` (copy everything, including `BEGIN/END` lines). It never
+   goes into the repository.
+3. Until both secrets exist, the Deploy workflow fails with the instructions above — that is
+   expected. After setting them, re-run it once from the Actions tab (the workflow also has a
+   manual *Run workflow* button); it re-ships the current `main` tag and is the end-to-end
+   acceptance test of the pipeline.
+
+Notes:
+
+- The runner reaches mozzi through the tailnet (`100.98.195.111:22`). With the default tailnet
+  ACL this just works; if you tighten ACLs, keep a rule allowing `tag:ci` → `mozzi:22`.
+- Every push to `main` deploys. Fix a broken deploy with
+  `ssh mozzilab 'cd credit-warrior && docker compose ...'` or `deploy.sh --rollback` from the
+  laptop, then revert/fix on `main` and push again.
+- CI builds the production bundle on every PR, so a Next.js build regression is caught before
+  it can reach the deploy step.
+
 ## Configuration on mozzi
 
 `~/credit-warrior/.env` (mode 600) is created by the first deploy with a random database
