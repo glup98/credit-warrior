@@ -84,8 +84,10 @@ One-time setup (repository admin, in the GitHub web UI):
    secret: `cat ~/.ssh/id_ed25519_mozzi_ci` (copy everything, including `BEGIN/END` lines).
    It never goes into the repository.
 3. **Server address** → repo secret `MOZZI_HOST`, in the form
-   `user@<tailscale-ip-or-magicdns-name>` (e.g. `you@100.x.y.z`). This is the only place the
-   server's identity lives for Actions — never in the repository.
+   `user@<magicdns-name>` (e.g. `you@your-host.your-tailnet.ts.net`). The workflow uses it
+   for SSH, for the connectivity wait, and as the public host baked into the web bundle —
+   so it must be the MagicDNS name, never an IP (the browser talks to that URL). This is
+   the only place the server's identity lives for Actions — never in the repository.
 4. **Laptop deploys**: `cp deploy/mozzi/overrides.env.example deploy/mozzi/overrides.env`
    and fill in your SSH alias and tailnet hostname. The file is git-ignored.
 5. Until the secrets exist, the Deploy workflow fails with the instructions above — that is
@@ -96,7 +98,7 @@ One-time setup (repository admin, in the GitHub web UI):
 Notes:
 
 - The runner reaches the server through the tailnet using the `MOZZI_HOST` secret
-  (`user@<tailscale-ip>`). With the default tailnet ACL this just works; if you tighten ACLs,
+  (`user@<magicdns-name>`). With the default tailnet ACL this just works; if you tighten ACLs,
   keep a rule allowing `tag:ci` → the server's port 22.
 - Every push to `main` deploys. Fix a broken deploy with
   `ssh your-server 'cd credit-warrior && docker compose ...'` or `deploy.sh --rollback` from

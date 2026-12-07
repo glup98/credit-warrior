@@ -10,8 +10,10 @@
 #   TS_AUTH_KEY     Tailscale auth key: reusable + ephemeral + preauthorized,
 #                   created with the tag "ci" (see deploy/mozzi/README.md).
 #   MOZZI_SSH_KEY   Private SSH key authorized on the server (setup in README).
-#   MOZZI_HOST      The server inside the tailnet, as user@host: e.g.
-#                   you@100.x.y.z. Personal values never live in this repo.
+#   MOZZI_HOST      The server inside the tailnet as user@<magicdns-name>
+#                   (e.g. you@your-host.your-tailnet.ts.net): used for SSH,
+#                   connectivity wait and the public API URL baked into the
+#                   web bundle. Personal values never live in this repo.
 name: Deploy
 
 on:
@@ -43,7 +45,7 @@ jobs:
             exit 1
           fi
           if [ -z "$MOZZI_HOST" ]; then
-            echo "::error::Missing secret MOZZI_HOST. Set it to user@<tailscale-ip-or-name> (e.g. you@100.x.y.z). Steps: deploy/mozzi/README.md."
+            echo "::error::Missing secret MOZZI_HOST. Set it to user@<magicdns-name> (e.g. you@your-host.your-tailnet.ts.net). Steps: deploy/mozzi/README.md."
             exit 1
           fi
 
@@ -52,12 +54,12 @@ jobs:
           MOZZI_HOST: ${{ secrets.MOZZI_HOST }}
         run: |
           case "$MOZZI_HOST" in
-            *@*)
+            *@*.ts.net)
               echo "CW_USER=${MOZZI_HOST%%@*}" >> "$GITHUB_ENV"
               echo "CW_HOST=${MOZZI_HOST#*@}"  >> "$GITHUB_ENV"
               ;;
             *)
-              echo "::error::Secret MOZZI_HOST must be in the form user@host (e.g. you@100.x.y.z)."
+              echo "::error::Secret MOZZI_HOST must be user@<magicdns-name> (e.g. you@your-host.your-tailnet.ts.net), not an IP: the web bundle bakes the public API URL from this host."
               exit 1
               ;;
           esac
@@ -87,9 +89,14 @@ jobs:
           EOF
 
       - name: Build, ship and start the stack
-        env:
-          CW_REMOTE: server-ci
-        run: ./deploy/mozzi/deploy.sh
+        run: |
+          # deploy.sh requires overrides.env, which is git-ignored and only
+          # exists on the laptop: generate it here from the secrets instead.
+          cat > deploy/mozzi/overrides.env <<EOF
+          CW_REMOTE=server-ci
+          CW_PUBLIC_HOST=$CW_HOST
+          EOF
+          ./deploy/mozzi/deploy.sh
 
       - name: Leave the tailnet
         if: always()
