@@ -53,13 +53,24 @@ jobs:
         env:
           MOZZI_HOST: ${{ secrets.MOZZI_HOST }}
         run: |
-          case "$MOZZI_HOST" in
+          # Paste-through whitespace/newlines are the most common secret mistake:
+          # trim them, and never echo the value itself (GitHub masks it anyway).
+          MOZZI_HOST_TRIM="$(printf '%s' "$MOZZI_HOST" | tr -d '[:space:]')"
+          case "$MOZZI_HOST_TRIM" in
             *@*.ts.net)
-              echo "CW_USER=${MOZZI_HOST%%@*}" >> "$GITHUB_ENV"
-              echo "CW_HOST=${MOZZI_HOST#*@}"  >> "$GITHUB_ENV"
+              echo "CW_USER=${MOZZI_HOST_TRIM%%@*}" >> "$GITHUB_ENV"
+              echo "CW_HOST=${MOZZI_HOST_TRIM#*@}"  >> "$GITHUB_ENV"
+              if [ "$MOZZI_HOST" != "$MOZZI_HOST_TRIM" ]; then
+                echo "note: MOZZI_HOST had surrounding whitespace; trimmed automatically."
+              fi
               ;;
             *)
               echo "::error::Secret MOZZI_HOST must be user@<magicdns-name> (e.g. you@your-host.your-tailnet.ts.net), not an IP: the web bundle bakes the public API URL from this host."
+              echo "   Diagnostics: ${#MOZZI_HOST_TRIM} characters after trim; contains '@': $(
+                case "$MOZZI_HOST_TRIM" in *@*) echo yes;; *) echo no;; esac
+              ); ends in '.ts.net': $(
+                case "$MOZZI_HOST_TRIM" in *.ts.net) echo yes;; *) echo no;; esac
+              )."
               exit 1
               ;;
           esac
