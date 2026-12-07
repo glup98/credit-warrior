@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PersonFormDialog } from './person-form-dialog';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import * as personsService from '@/services/persons.service';
 import { ApiError } from '@/services/api-client';
 import type { PersonRead } from '@/types/api.types';
@@ -19,6 +20,10 @@ vi.mock('sonner', () => ({
 vi.mock('@/services/persons.service', () => ({
   createPerson: vi.fn(),
   updatePerson: vi.fn(),
+}));
+
+vi.mock('@/hooks/use-media-query', () => ({
+  useMediaQuery: vi.fn(),
 }));
 
 const mockPersonForEdit: PersonRead = {
@@ -44,6 +49,32 @@ function renderWithClient(ui: React.ReactElement) {
 describe('PersonFormDialog Component (Spec 003 T8)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Rama desktop por defecto: el polyfill de matchMedia resuelve min-width: 768px.
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+  });
+
+  describe('Mobile Drawer Layout', () => {
+    it('scrolls the form body inside the capped drawer panel on mobile', () => {
+      vi.mocked(useMediaQuery).mockReturnValue(false);
+
+      renderWithClient(<PersonFormDialog open={true} onOpenChange={vi.fn()} />);
+
+      // El panel se topea pero NUNCA scrollea él mismo: Vaul interpreta el
+      // touch sobre su Content como arrastre de cierre, no como scroll.
+      const panel = screen.getByRole('dialog');
+      expect(panel).toHaveClass('max-h-[92dvh]');
+      expect(panel).not.toHaveClass('overflow-y-auto');
+
+      // El formulario vive dentro de una región scrolleable interna y el
+      // footer de acciones queda fijado fuera de ella.
+      const scrollRegion = panel.querySelector<HTMLElement>('div.overflow-y-auto');
+      expect(scrollRegion).not.toBeNull();
+      expect(scrollRegion?.querySelector('form')).not.toBeNull();
+      expect(scrollRegion?.querySelector('button[type="submit"]')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: /crear participante/i }),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('Creation Mode', () => {

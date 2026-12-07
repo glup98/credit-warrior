@@ -628,7 +628,7 @@ export function RefundFormDialog({
     <Drawer open={open} onOpenChange={onOpenChange} dismissible={!isDirty}>
       <DrawerContent
         className={cn(
-          'max-h-[92dvh] overflow-y-auto border-t border-border-subtle bg-surface px-4 pb-6',
+          'px-4 pb-6 border-t border-border-subtle bg-surface',
           className,
         )}
       >
@@ -638,7 +638,8 @@ export function RefundFormDialog({
             Formulario de devolución
           </DrawerDescription>
         </DrawerHeader>
-        {formContent}
+        {/* El cuerpo scrollea en un div interno (patrón oficial de Vaul). */}
+        <div className="min-h-0 overflow-y-auto">{formContent}</div>
       </DrawerContent>
     </Drawer>
   );

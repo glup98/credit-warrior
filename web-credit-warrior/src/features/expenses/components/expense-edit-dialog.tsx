@@ -492,7 +492,7 @@ export function ExpenseEditDialog({
     <Drawer open={open} onOpenChange={handleOpenChange} dismissible={!isDirty}>
       <DrawerContent
         className={cn(
-          'max-h-[92dvh] overflow-y-auto px-4 pb-6 border-t border-border-subtle bg-surface',
+          'px-4 pb-6 border-t border-border-subtle bg-surface',
           className,
         )}
       >
@@ -503,7 +503,8 @@ export function ExpenseEditDialog({
           </DrawerDescription>
         </DrawerHeader>
 
-        {formContent}
+        {/* El cuerpo scrollea en un div interno (patrón oficial de Vaul). */}
+        <div className="min-h-0 overflow-y-auto">{formContent}</div>
       </DrawerContent>
     </Drawer>
   );

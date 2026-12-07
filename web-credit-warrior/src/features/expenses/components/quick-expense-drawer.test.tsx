@@ -144,6 +144,26 @@ describe('QuickExpenseDrawer (Spec 004 T8)', () => {
       ).toBeInTheDocument();
       expect(screen.getByLabelText(/descripción/i)).toBeInTheDocument();
     });
+
+    it('limita el panel y desplaza el cuerpo del formulario en scroll interno (móvil)', async () => {
+      const user = userEvent.setup();
+      vi.mocked(useMediaQuery).mockReturnValue(false);
+
+      renderWithProviders(<TestDrawerHarness />);
+
+      await user.click(screen.getByRole('button', { name: /abrir drawer/i }));
+
+      // El panel se topea pero NUNCA scrollea él mismo: Vaul interpreta el
+      // touch sobre su Content como arrastre de cierre, no como scroll.
+      const panel = screen.getByRole('dialog');
+      expect(panel).toHaveClass('max-h-[92dvh]');
+      expect(panel).not.toHaveClass('overflow-y-auto');
+
+      // El formulario vive dentro de una región scrolleable interna.
+      const scrollRegion = panel.querySelector<HTMLElement>('div.overflow-y-auto');
+      expect(scrollRegion).not.toBeNull();
+      expect(scrollRegion?.querySelector('form')).not.toBeNull();
+    });
   });
 
   describe('Anti Accidental-Dismiss Protection (isDirty)', () => {

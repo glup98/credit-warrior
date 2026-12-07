@@ -454,4 +454,30 @@ describe('ExpenseEditDialog Component (Spec 005 T6)', () => {
     await user.type(descInput, ' Express');
     expect(descInput).toHaveValue('Supermercado Líder Express');
   });
+
+  it('limita el panel y desplaza el cuerpo del formulario en scroll interno (móvil)', () => {
+    vi.mocked(useMediaQuery).mockReturnValue(false);
+    const Wrapper = createWrapper(queryClient);
+
+    render(
+      <ExpenseEditDialog
+        expense={mockExpense}
+        open={true}
+        cards={[mockCard]}
+        persons={mockPersons}
+      />,
+      { wrapper: Wrapper },
+    );
+
+    // El panel se topea pero NUNCA scrollea él mismo: Vaul interpreta el
+    // touch sobre su Content como arrastre de cierre, no como scroll.
+    const panel = screen.getByRole('dialog');
+    expect(panel).toHaveClass('max-h-[92dvh]');
+    expect(panel).not.toHaveClass('overflow-y-auto');
+
+    // El formulario vive dentro de una región scrolleable interna.
+    const scrollRegion = panel.querySelector<HTMLElement>('div.overflow-y-auto');
+    expect(scrollRegion).not.toBeNull();
+    expect(scrollRegion?.querySelector('form')).not.toBeNull();
+  });
 });

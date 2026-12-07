@@ -269,7 +269,7 @@ export function PersonFormDialog({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[90dvh] overflow-y-auto px-4">
+      <DrawerContent className="px-4">
         <DrawerHeader>
           <DrawerTitle className="flex items-center gap-2">
             <HeaderIcon className="h-5 w-5 text-accent-clp" />
@@ -278,7 +278,9 @@ export function PersonFormDialog({
           <DrawerDescription>{descriptionText}</DrawerDescription>
         </DrawerHeader>
 
-        <div className="px-2">{formBody}</div>
+        {/* El cuerpo scrollea en un div interno (patrón oficial de Vaul) y el
+            footer de acciones queda fijado fuera de la región scrolleable. */}
+        <div className="min-h-0 overflow-y-auto px-2">{formBody}</div>
 
         <DrawerFooter className="px-2 pb-6">
           <Button

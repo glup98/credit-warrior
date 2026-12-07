@@ -146,7 +146,7 @@ export function QuickExpenseDrawer({
     >
       <DrawerContent
         className={cn(
-          'max-h-[92dvh] overflow-y-auto px-4 pb-6 border-t border-border-subtle bg-surface',
+          'px-4 pb-6 border-t border-border-subtle bg-surface',
           className,
         )}
       >
@@ -162,7 +162,10 @@ export function QuickExpenseDrawer({
           </DrawerDescription>
         </DrawerHeader>
 
-        <div className="pt-1">{formElement}</div>
+        {/* El cuerpo scrollea en un div interno (patrón oficial de Vaul): el
+            touch sobre el Content se interpreta como drag-to-close, nunca
+            como scroll del propio panel. */}
+        <div className="min-h-0 overflow-y-auto pt-1">{formElement}</div>
       </DrawerContent>
     </Drawer>
   );

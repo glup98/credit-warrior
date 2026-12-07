@@ -159,6 +159,25 @@ describe('RefundFormDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('scrolls the form body inside the capped drawer panel on mobile', () => {
+    vi.mocked(useMediaQuery).mockReturnValue(false);
+
+    render(<RefundFormDialog open={true} onOpenChange={vi.fn()} />, {
+      wrapper: createWrapper(queryClient),
+    });
+
+    // The panel is height-capped but never scrolls itself: Vaul treats any
+    // touch on its Content as a drag-to-close gesture, not a scroll.
+    const panel = screen.getByRole('dialog');
+    expect(panel).toHaveClass('max-h-[92dvh]');
+    expect(panel).not.toHaveClass('overflow-y-auto');
+
+    // The form lives inside an internal scrollable region.
+    const scrollRegion = panel.querySelector<HTMLElement>('div.overflow-y-auto');
+    expect(scrollRegion).not.toBeNull();
+    expect(scrollRegion?.querySelector('form')).not.toBeNull();
+  });
+
   it('shows both destinations with their consequence and no default selection', () => {
     render(<RefundFormDialog open onOpenChange={vi.fn()} />, {
       wrapper: createWrapper(queryClient),
