@@ -8,18 +8,26 @@
 # Only the current and the previous image tags are kept on mozzi.
 set -euo pipefail
 
-REMOTE="${CW_REMOTE:-mozzilab}"                       # ssh alias of the server
-REMOTE_DIR="${CW_REMOTE_DIR:-credit-warrior}"         # relative to the remote home
-PUBLIC_HOST="${CW_PUBLIC_HOST:-mozzilab.taila19796.ts.net}"
-API_PUBLIC_PORT="${CW_API_PUBLIC_PORT:-8443}"         # Tailscale Serve HTTPS port for the API
-
-PUBLIC_ORIGIN="https://${PUBLIC_HOST}"
-PUBLIC_API_URL="https://${PUBLIC_HOST}:${API_PUBLIC_PORT}"
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd "$(dirname "$BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(git -C "$HERE" rev-parse --show-toplevel)"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# Personal deployment values live in overrides.env (git-ignored, so this repo
+# stays a clean template): copy overrides.env.example and fill in yours.
+OVERRIDES="$HERE/overrides.env"
+[ -f "$OVERRIDES" ] || die "missing $OVERRIDES: copy deploy/mozzi/overrides.env.example and fill it in"
+# shellcheck disable=SC1090
+. "$OVERRIDES"
+
+REMOTE="${CW_REMOTE:?CW_REMOTE not set in overrides.env (ssh alias of the server)}"
+REMOTE_DIR="${CW_REMOTE_DIR:-credit-warrior}"         # relative to the remote home
+PUBLIC_HOST="${CW_PUBLIC_HOST:?CW_PUBLIC_HOST not set in overrides.env (tailnet https hostname)}"
+API_PUBLIC_PORT="${CW_API_PUBLIC_PORT:-8443}"         # Tailscale Serve HTTPS port for the API
+
+PUBLIC_ORIGIN="https://${PUBLIC_HOST}"
+PUBLIC_API_URL="https://${PUBLIC_HOST}:${API_PUBLIC_PORT}"
 
 remote() { ssh -o BatchMode=yes "$REMOTE" "$@"; }
 

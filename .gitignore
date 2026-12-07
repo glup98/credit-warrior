@@ -51,3 +51,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.pem
+
+# Personal deploy values and session bookkeeping (kept out of the public repo)
+deploy/mozzi/overrides.env
+odd/

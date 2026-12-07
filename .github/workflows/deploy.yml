@@ -9,7 +9,9 @@
 # Required repository secrets (Settings > Secrets and variables > Actions):
 #   TS_AUTH_KEY     Tailscale auth key: reusable + ephemeral + preauthorized,
 #                   created with the tag "ci" (see deploy/mozzi/README.md).
-#   MOZZI_SSH_KEY   Private SSH key authorized on mozzi (setup in README).
+#   MOZZI_SSH_KEY   Private SSH key authorized on the server (setup in README).
+#   MOZZI_HOST      The server inside the tailnet, as user@host: e.g.
+#                   you@100.x.y.z. Personal values never live in this repo.
 name: Deploy
 
 on:
@@ -30,43 +32,63 @@ jobs:
         env:
           TS_AUTH_KEY: ${{ secrets.TS_AUTH_KEY }}
           MOZZI_SSH_KEY: ${{ secrets.MOZZI_SSH_KEY }}
+          MOZZI_HOST: ${{ secrets.MOZZI_HOST }}
         run: |
           if [ -z "$TS_AUTH_KEY" ]; then
             echo "::error::Missing secret TS_AUTH_KEY. Generate a Tailscale auth key (reusable + ephemeral + preauthorized, tag 'ci') and add it under Settings > Secrets and variables > Actions. Steps: deploy/mozzi/README.md."
             exit 1
           fi
           if [ -z "$MOZZI_SSH_KEY" ]; then
-            echo "::error::Missing secret MOZZI_SSH_KEY. Paste the CI private SSH key authorized on mozzi (~/.ssh/id_ed25519_mozzi_ci on the laptop). Steps: deploy/mozzi/README.md."
+            echo "::error::Missing secret MOZZI_SSH_KEY. Paste the CI private SSH key authorized on the server (~/.ssh/id_ed25519_mozzi_ci on the laptop). Steps: deploy/mozzi/README.md."
             exit 1
           fi
+          if [ -z "$MOZZI_HOST" ]; then
+            echo "::error::Missing secret MOZZI_HOST. Set it to user@<tailscale-ip-or-name> (e.g. you@100.x.y.z). Steps: deploy/mozzi/README.md."
+            exit 1
+          fi
+
+      - name: Resolve server user and host
+        env:
+          MOZZI_HOST: ${{ secrets.MOZZI_HOST }}
+        run: |
+          case "$MOZZI_HOST" in
+            *@*)
+              echo "CW_USER=${MOZZI_HOST%%@*}" >> "$GITHUB_ENV"
+              echo "CW_HOST=${MOZZI_HOST#*@}"  >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::Secret MOZZI_HOST must be in the form user@host (e.g. you@100.x.y.z)."
+              exit 1
+              ;;
+          esac
 
       - name: Join the tailnet
         uses: tailscale/github-action@v4
         with:
           authkey: ${{ secrets.TS_AUTH_KEY }}
           tags: tag:ci
-          # Peer visibility is eventually consistent; wait for mozzi.
-          ping: 100.98.195.111
+          # Peer visibility is eventually consistent; wait for the server.
+          ping: ${{ env.CW_HOST }}
 
-      - name: Configure SSH access to mozzi
+      - name: Configure SSH access to the server
         env:
           MOZZI_SSH_KEY: ${{ secrets.MOZZI_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          printf '%s\n' "$MOZZI_SSH_KEY" > ~/.ssh/mozzi_ci_key
-          chmod 600 ~/.ssh/mozzi_ci_key
-          cat > ~/.ssh/config <<'EOF'
-          Host mozzi-ci
-            HostName 100.98.195.111
-            User mozzi
-            IdentityFile ~/.ssh/mozzi_ci_key
+          printf '%s\n' "$MOZZI_SSH_KEY" > ~/.ssh/server_ci_key
+          chmod 600 ~/.ssh/server_ci_key
+          cat > ~/.ssh/config <<EOF
+          Host server-ci
+            HostName $CW_HOST
+            User $CW_USER
+            IdentityFile ~/.ssh/server_ci_key
             IdentitiesOnly yes
             StrictHostKeyChecking accept-new
           EOF
 
       - name: Build, ship and start the stack
         env:
-          CW_REMOTE: mozzi-ci
+          CW_REMOTE: server-ci
         run: ./deploy/mozzi/deploy.sh
 
       - name: Leave the tailnet
